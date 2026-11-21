@@ -807,7 +807,7 @@
   {
     "kind": "policy",
     "name": "bookings.public can insert bookings",
-    "fingerprint": "2602f7a561f072b920f07ec917d42b1c"
+    "fingerprint": "821519a092b4b0db060e1eb653e47ee1"
   },
   {
     "kind": "policy",

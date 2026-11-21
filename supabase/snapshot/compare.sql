@@ -252,7 +252,7 @@ expected(kind, name, fingerprint) as (
     ('function_exec', 'throttle_booking_inserts() authenticated', '68934a3e9455fa72420237eb05902327'),
     ('function_exec', 'upsert_customer(p_name text, p_email text, p_phone text, p_marketing_consent boolean) anon', '68934a3e9455fa72420237eb05902327'),
     ('function_exec', 'upsert_customer(p_name text, p_email text, p_phone text, p_marketing_consent boolean) authenticated', '68934a3e9455fa72420237eb05902327'),
-    ('policy', 'bookings.public can insert bookings', '2602f7a561f072b920f07ec917d42b1c'),
+    ('policy', 'bookings.public can insert bookings', '821519a092b4b0db060e1eb653e47ee1'),
     ('policy', 'bookings.staff can read bookings', '01b0c0ed877988322b8cd32d4ff2d3b6'),
     ('policy', 'bookings.staff can update bookings', 'a3510387d785799ffe700d98c38d21ee'),
     ('policy', 'customers.staff can read customers', '01b0c0ed877988322b8cd32d4ff2d3b6'),

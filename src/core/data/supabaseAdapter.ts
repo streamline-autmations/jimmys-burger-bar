@@ -1,6 +1,6 @@
 import { config } from '../../config';
 import { supabase } from '../../lib/supabase';
-import { restaurantDate, restaurantDayBounds } from '../tenant';
+import { payFirst, restaurantDate, restaurantDayBounds } from '../tenant';
 import { withTimeout } from './timeout';
 import { classifySubmission } from './submission';
 import { salesWindow, summariseSales } from './sales';
@@ -38,7 +38,7 @@ export const supabaseAdapter: DataAdapter = {
   subscribe(listener, onLive) {
     // Only pay-first projects have the order signal; elsewhere the console keeps
     // polling and says so.
-    if (config.ordering.payment !== 'payfast') return () => {};
+    if (!payFirst) return () => {};
     const subscriber = { listener, onLive };
     subscribers.add(subscriber);
     if (orderSignal) onLive?.(signalLive);
@@ -54,7 +54,7 @@ export const supabaseAdapter: DataAdapter = {
   },
   async beginPayment(reference, email) {
     // Plain fetch: the function checks the Origin itself and takes no Supabase JWT.
-    const response = await withTimeout(fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/payfast/checkout`, {
+    const response = await withTimeout(fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/${config.ordering.payment}/checkout`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ restaurant: config.slug, reference, contact: email }),
@@ -110,7 +110,7 @@ export const supabaseAdapter: DataAdapter = {
     return data?.role ?? null;
   },
   // Pay-first projects only: the report function arrives with the payments migration.
-  orderReport: config.ordering.payment === 'payfast' ? async () => {
+  orderReport: payFirst ? async () => {
     // Paged: PostgREST caps one response (max-rows, 1,000 by default), and a short
     // read would show a month's total without its oldest orders.
     const PAGE = 1000;
@@ -223,7 +223,7 @@ export const supabaseAdapter: DataAdapter = {
       .order('id')
       .limit(limit);
 
-    if (config.ordering.payment === 'payfast' && view !== 'history') query = query.in('payment_status', ['paid', 'not_required']).neq('status', 'cancelled');
+    if (payFirst && view !== 'history') query = query.in('payment_status', ['paid', 'not_required']).neq('status', 'cancelled');
     if (view === 'active') query = query.not('status', 'in', '(completed,cancelled)');
     if (view === 'history') query = query.in('status', ['completed', 'cancelled']);
     if (view === 'today') {
@@ -316,7 +316,7 @@ export const supabaseAdapter: DataAdapter = {
     const range = salesWindow();
 
     const payable = <T,>(query: T): T =>
-      config.ordering.payment === 'payfast' ? (query as T & { in: (column: string, values: string[]) => T }).in('payment_status', ['paid', 'not_required']) : query;
+      payFirst ? (query as T & { in: (column: string, values: string[]) => T }).in('payment_status', ['paid', 'not_required']) : query;
 
     const [
       todayBookingsCount, todayOrdersCount, pendingBookingsCount,
@@ -364,7 +364,7 @@ export const supabaseAdapter: DataAdapter = {
     const { data, error } = await withTimeout(
       Promise.resolve(
         // Flag-off projects keep the pre-payments schema, which has no orders.eta.
-        supabase.from('orders').update(eta === undefined || config.ordering.payment !== 'payfast' ? { status: to } : { status: to, eta })
+        supabase.from('orders').update(eta === undefined || !payFirst ? { status: to } : { status: to, eta })
           .eq('id', id).eq('status', from).select('id'),
       ),
     );

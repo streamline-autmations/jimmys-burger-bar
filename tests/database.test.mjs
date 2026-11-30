@@ -12,8 +12,13 @@ const STAFF_ID = '5a000000-0000-4000-8000-000000000001';
 const STRANGER_ID = '5a000000-0000-4000-8000-000000000002';
 
 let db;
+// This suite covers the pay-on-collection path every restaurant without payments runs.
+// Jimmy's settings switch Paystack on, so the payments rows come out again here; the
+// pay-first path is tests/payments.test.mjs and tests/paystack.test.mjs.
+const payOnCollection = () => db.exec(`delete from public.app_settings where key like 'payments.%'`);
 before(async () => {
   db = await createDatabase({ files: ['supabase/seed/settings.jimmys.sql', 'supabase/seed/menu.jimmys.sql'] });
+  await payOnCollection();
   await db.exec(`
     insert into auth.users (id, email) values ('${STAFF_ID}', 'staff@example.com'), ('${STRANGER_ID}', 'stranger@example.com');
     insert into public.staff (user_id, email, role) values ('${STAFF_ID}', 'staff@example.com', 'owner');
@@ -86,6 +91,8 @@ test('generated seed files apply cleanly, twice', async () => {
   assert.deepEqual(jobs, [{ schedule: '0 18 * * *', command: 'select public.send_review_requests()' }], 'exactly one review job');
   assert.equal((await one(`select value from public.app_settings where key = 'timezone'`)).value, 'Africa/Johannesburg');
   assert.ok((await one(`select count(*)::int n from public.menu_items where available`)).n >= 40);
+  assert.equal((await one(`select value from public.app_settings where key = 'payments.provider'`)).value, 'paystack');
+  await payOnCollection();
 });
 
 // ---------------------------------------------------------------------------

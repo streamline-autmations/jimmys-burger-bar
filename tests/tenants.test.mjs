@@ -205,7 +205,7 @@ test('rehearsal settings, secret names and kitchen contacts are tenant isolated'
   assert.notEqual(rehearsal.supabaseProjectRef, staging.supabaseProjectRef);
   assert.notEqual(rehearsal.vercelProject, staging.vercelProject);
   assert.equal(rehearsal.payments, null);
-  assert.equal(staging.payments.provider, 'payfast');
+  assert.equal(staging.payments.provider, 'paystack');
   assert.deepEqual(rehearsal.webhooks, { order: null, booking: null, review: null });
   assert.equal(rehearsal.kitchen.escalation.phone, config.ordering.escalation.phone);
   for (const key of Object.keys(paymentSecretNames(rehearsal))) {

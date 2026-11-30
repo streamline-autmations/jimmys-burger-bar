@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Bell, BellOff, Check, Clock3, LoaderCircle, MessageCircle, RotateCw, Search, WifiOff, X } from 'lucide-react';
 import { config } from '../config';
-import { copy, formatMoney, orderCtaLabel } from '../core/tenant';
+import { copy, formatMoney, orderCtaLabel, paymentProvider } from '../core/tenant';
 import { toMinor } from '../core/domain/money';
 import { data as db, isOffline, type LookupResult } from '../core/data';
 import { fadeInUp } from '../lib/motion';
@@ -387,9 +387,9 @@ const PaidOrder: React.FC<{
 
   const [heading, detail] =
     payment === 'pending' ? (awaiting
-      ? ['Waiting for payment confirmation', 'Coming back from Payfast is not proof of payment. This page updates on its own as soon as Payfast confirms it, usually within a minute.']
+      ? ['Waiting for payment confirmation', `Coming back from ${paymentProvider} is not proof of payment. This page updates on its own as soon as ${paymentProvider} confirms it, usually within a minute.`]
       : ['Not paid yet', `This order is saved but not paid, so ${venue} has not received it. Unpaid orders are released after 30 minutes.`])
-    : payment === 'failed' ? ['Payment did not go through', `Payfast reported that this payment failed, so ${venue} has not received the order. Your cart is still saved.`]
+    : payment === 'failed' ? ['Payment did not go through', `${paymentProvider} reported that this payment failed, so ${venue} has not received the order. Your cart is still saved.`]
     : payment === 'expired' ? ['Order released, not paid', `This order was not paid within 30 minutes, so it was released. ${venue} did not receive it.`]
     : payment === 'refunded' ? ['Refunded', `This order was refunded. Contact ${venue} if that is unexpected.`]
     : payment === 'refund_pending' && cancelled && delivery ? ['Not delivered, refund pending', `This order could not be delivered, so ${venue} is refunding your payment. Contact ${venue} with your reference if you have questions.`]
@@ -433,9 +433,9 @@ const PaidOrder: React.FC<{
 
       {payment === 'pending' && (
         <div className="mt-5 rounded-xl bg-accent/15 p-4 ring-1 ring-accent/50">
-          {awaiting && <p className="mb-3 text-sm font-semibold text-ink">Only if you left Payfast without paying:</p>}
+          {awaiting && <p className="mb-3 text-sm font-semibold text-ink">Only if you left {paymentProvider} without paying:</p>}
           <button type="button" onClick={onPay} disabled={paying} className="inline-flex min-h-12 items-center gap-2 rounded-full bg-primary px-6 font-display font-bold text-surface disabled:opacity-50">
-            {paying ? 'Taking you to Payfast…' : `Pay ${formatMoney(toMinor(order.total))} now`}
+            {paying ? `Taking you to ${paymentProvider}…` : `Pay ${formatMoney(toMinor(order.total))} now`}
           </button>
           <Link to="/order" className="ml-3 inline-flex min-h-12 items-center font-display text-sm font-bold text-primary underline underline-offset-2">Change my order</Link>
           {payError && <p role="alert" className="mt-3 text-sm font-semibold text-ink">{payError}</p>}

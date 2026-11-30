@@ -38,7 +38,10 @@ export const todayHoursLabel = (now: Date = new Date()): string => {
 export const copy = resolveCopy(config.copy);
 
 /** The guest pays online before the kitchen sees the order. Off means today's request-and-pay-on-collection flow. */
-export const payFirst = config.ordering.payment === 'payfast';
+export const payFirst = config.ordering.payment === 'payfast' || config.ordering.payment === 'paystack';
+
+/** The hosted payment page the guest is sent to, by name, for copy. */
+export const paymentProvider = config.ordering.payment === 'paystack' ? 'Paystack' : 'Payfast';
 
 /** Paid delivery with a rider step (ready -> out_for_delivery). Off, a delivery closes like a collection,
  *  because the pre-payments database refuses out_for_delivery. Pass order types to nextStatuses only when on. */

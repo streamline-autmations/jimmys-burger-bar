@@ -32,12 +32,19 @@ export function dailyCronUtc(localTime, timeZone, year = new Date().getUTCFullYe
   };
 }
 
+const SECRET_KEYS = { payfast: ['merchant_id', 'merchant_key', 'passphrase', 'mode'], paystack: ['secret_key'] };
+const PAY_FIRST = Object.keys(SECRET_KEYS);
+
+/** The environment variable NAMES for the tenant's provider (Payfast when payments is off). */
 export function paymentSecretNames(infra) {
-  const names = infra.payfastSecretNames;
-  if (!names || ['merchant_id', 'merchant_key', 'passphrase', 'mode'].some(key => !/^[A-Z][A-Z0-9_]+$/.test(names[key] ?? ''))) {
-    throw new Error('payfastSecretNames must supply four environment variable NAMES');
+  const provider = infra.payments?.provider === 'paystack' ? 'paystack' : 'payfast';
+  const field = `${provider}SecretNames`;
+  const names = infra[field];
+  if (!names || SECRET_KEYS[provider].some(key => !/^[A-Z][A-Z0-9_]+$/.test(names[key] ?? ''))) {
+    throw new Error(`${field} must supply ${provider === 'payfast' ? 'four environment variable NAMES' : 'secret_key as an environment variable NAME'}`);
   }
-  return names;
+  // Only the expected keys reach the seed: an extra property could be a pasted credential.
+  return Object.fromEntries(SECRET_KEYS[provider].map((key) => [key, names[key]]));
 }
 
 export function validateTenant(infra, config) {
@@ -68,13 +75,15 @@ export function validateTenant(infra, config) {
   if (localTime && !infra.webhooks?.review) problems.push('reviewRequests.localTime is set but webhooks.review is null');
   const payment = config.ordering?.payment ?? 'on_collection';
   if ((infra.payments?.provider ?? 'on_collection') !== payment) problems.push('ordering.payment disagrees with infrastructure payments.provider');
-  if (infra.payments && (!['sandbox', 'live'].includes(infra.payments.mode) || !/^https:\/\/[^/?#]+$/.test(infra.payments.siteUrl ?? ''))) problems.push('payments needs mode sandbox/live and an HTTPS site origin');
-  if (infra.payfastSecretNames) {
+  if (infra.payments && (!['sandbox', 'live'].includes(infra.payments.mode) || !/^https:\/\/[^/?#]+$/.test(infra.payments.siteUrl ?? '') || new URL(infra.payments.siteUrl).origin !== infra.payments.siteUrl)) problems.push('payments needs mode sandbox/live and an HTTPS site origin, written exactly as the browser sends it (lower case, no port)');
+  // The Paystack function refuses anything but test keys until going live is reviewed.
+  if (infra.payments?.provider === 'paystack' && infra.payments.mode !== 'sandbox') problems.push('payments.mode must be sandbox for paystack: live Paystack is not reviewed yet');
+  if (infra.payfastSecretNames || infra.paystackSecretNames || infra.payments?.provider === 'paystack') {
     try { paymentSecretNames(infra); } catch (error) { problems.push(error.message); }
   }
   // A push URL on another project would send this restaurant's alerts to someone else's staff.
   if (infra.pushUrl && infra.pushUrl !== `https://${infra.supabaseProjectRef}.supabase.co/functions/v1/kitchen-push`) problems.push('pushUrl must be this project\'s kitchen-push function URL, or null');
-  if (infra.pushUrl && payment !== 'payfast') problems.push('pushUrl needs ordering.payment "payfast": the alert fires when an order is paid');
+  if (infra.pushUrl && !PAY_FIRST.includes(payment)) problems.push('pushUrl needs ordering.payment "payfast" or "paystack": the alert fires when an order is paid');
   if (infra.kitchen && JSON.stringify(infra.kitchen.escalation) !== JSON.stringify(config.ordering?.escalation)) problems.push('kitchen.escalation disagrees with ordering.escalation');
   return problems;
 }
@@ -134,7 +143,7 @@ export function settingsSql(infra, config) {
   if ('status' in infra.webhooks) rows.push(['webhook.status', infra.webhooks.status, 'Single-use tickets for guest email updates']);
   if ('optOutUrl' in infra.reviewRequests) rows.push(['email.review_optout_url', infra.reviewRequests.optOutUrl, 'Review email preferences confirmation page']);
   if (infra.kitchen) rows.push(['kitchen.escalation', JSON.stringify(infra.kitchen.escalation), 'Tenant kitchen escalation contact']);
-  if (infra.payfastSecretNames) rows.push(['payments.secret_names', JSON.stringify(paymentSecretNames(infra)), 'Environment variable names only, never credentials']);
+  if (infra.payfastSecretNames || infra.paystackSecretNames) rows.push(['payments.secret_names', JSON.stringify(paymentSecretNames(infra)), 'Environment variable names only, never credentials']);
   const delivery = config.ordering?.deliveryPreview;
   // Only pay-first tenants can have it, and only they get the delete when it is switched off.
   if (infra.payments) rows.push(['delivery.zone', delivery ? JSON.stringify({
@@ -144,7 +153,7 @@ export function settingsSql(infra, config) {
   }) : null, 'Delivery preview: suburbs, example fees and hours create_delivery_order prices from']);
   if (infra.payments) rows.push(
     ['payments.provider', infra.payments.provider, 'Hosted payment provider'],
-    ['payments.mode', infra.payments.mode, 'Must match Edge Function PAYFAST_MODE'],
+    ['payments.mode', infra.payments.mode, 'Payfast: must match PAYFAST_MODE. Paystack: sandbox means test keys only'],
     ['payments.restaurant', infra.slug, 'Expected checkout restaurant'],
     ['payments.site_url', infra.payments.siteUrl, 'Trusted return/cancel origin'],
   );

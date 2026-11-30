@@ -13,9 +13,15 @@ Owner-facing contact: WhatsApp `+27 64 534 6143`. Socials: Facebook + Instagram
 
 ---
 
-## THIS SITE IS LIVE — content rules are strict
+## THIS SITE IS DEPLOYED — content rules are strict
 
-It is deployed and facing real customers, so it is **LIVE mode**, not DEMO.
+**Launch status (Christiaan, 2026-11-30): deployed to production but NOT publicly launched.**
+The link has not been shared with the public; only Christiaan uses it, for testing. Production
+changes (migrations, settings, function deploys) may be run for the launch work without
+treating it as a customer-facing site. Online payment is Paystack in TEST mode
+(`docs/restaurant-direct/PAYSTACK-ROLLOUT.md`); the link must not be shared until the live key
+is in. The content rules below still apply in full: the site is built for a real business and
+will be public, so it stays **LIVE mode**, not DEMO.
 
 > **Explicit skill override:** `demo-site-builder` is personal-scoped and therefore active
 > in this repo. Its Step 3 instructs generating *"3 fake-but-realistic testimonials (SA
@@ -487,8 +493,9 @@ The runbook is `docs/NEW-RESTAURANT.md`. The pieces:
   component names a restaurant.
 - The `hero` section is Jimmy's burger build and needs the five burger layer images; a
   restaurant without that artwork needs a different hero section.
-- **`20260915130000_harden_public_writes.sql` is NOT applied to Jimmy's live project**
-  (Christiaan chose to leave it for now, 2026-09-15; do not apply without asking again). It closes: anon forging confirmed/back-dated bookings via
+- **`20260915130000_harden_public_writes.sql` was applied to Jimmy's production project on
+  2026-11-29** with the other pending migrations (Christiaan authorised "apply all of them";
+  it had been held back since 2026-09-15). It closes: anon forging confirmed/back-dated bookings via
   table-wide INSERT, unlimited `create_order` calls, and open default privileges for future
   objects. Gotchas it records: a SECURITY DEFINER trigger's `current_user` is always the owner
   (use SECURITY INVOKER for role checks), and PUBLIC's default EXECUTE on functions can only

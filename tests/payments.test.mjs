@@ -132,10 +132,10 @@ test('flag off keeps reference retry, immediate notification, fulfilment and che
  await db.query(`update public.orders set status='accepted' where order_no=$1`,[o.ref]);
  } finally {await db.exec(`insert into public.app_settings(key,value) values('payments.provider','payfast')`);}
 });
-test('only staging enables ordering.payment and infra mismatch fails validation',()=>{
+test('Jimmy\'s and staging take payment through Paystack, and infra mismatch fails validation',()=>{
  const live=loadWithEnv('src/config.ts',{VITE_TENANT:'jimmys'}).config;
  const stage=loadWithEnv('src/config.ts',{VITE_TENANT:'jimmys-staging'}).config;
- assert.equal(live.ordering.payment,'on_collection');assert.equal(stage.ordering.payment,'payfast');
+ assert.equal(live.ordering.payment,'paystack');assert.equal(stage.ordering.payment,'paystack');
  assert.ok(validateTenant({slug:stage.slug},stage).some(p=>p.includes('disagrees')));
 });
 

@@ -6,7 +6,7 @@ import { test, before, after } from 'node:test';
 import { createHmac } from 'node:crypto';
 import { createDatabase } from './db/harness.mjs';
 import {
-  attemptReference, orderReference, verifySignature, parseEvent, checkTransaction, verifyTransaction, initialize, checkProject, checkKey, cents,
+  attemptReference, orderReference, verifySignature, parseEvent, checkTransaction, verifyTransaction, initialize, checkProject, checkKey, cents, isOrderReference,
 } from '../supabase/functions/paystack/verification.mjs';
 import { paymentSecretNames, validateTenant, settingsSql } from '../scripts/lib/tenant-settings.mjs';
 import { load, loadWithEnv } from '../scripts/lib/load-ts.mjs';
@@ -74,8 +74,13 @@ test('a crafted reference cannot resolve to an order it was not opened for', () 
   const { generateOrderNumber } = load('src/lib/orderMessage.ts');
   for (let i = 0; i < 200; i++) {
     const order = generateOrderNumber();
+    assert.ok(isOrderReference(order));
     assert.equal(orderReference(attemptReference(order)), order);
   }
+  // create_order takes any reference, so checkout refuses one whose charge the webhook would ignore.
+  for (const odd of ['JB-PS-1', 'jb-1129-abcdef', 'JB-1129-ABCDEF-0a1b2c3d', 'JB-1129-ABCDEF ', '', null]) assert.equal(isOrderReference(odd), false, String(odd));
+  const source = fs.readFileSync('supabase/functions/paystack/index.ts', 'utf8');
+  assert.ok(source.indexOf("isOrderReference(input.reference)") < source.indexOf("db.rpc('begin_payment'"), 'refused before a checkout is recorded');
 });
 
 test('verify and initialize: right endpoints and payload, outages retry, refusals do not', async () => {
@@ -146,6 +151,13 @@ test('tenant files hold Paystack secret NAMES only, and only Jimmy\'s uses Payst
   assert.deepEqual(validateTenant(jimmys, site), []);
   const staging = read('jimmys-staging');
   assert.deepEqual(paymentSecretNames(staging), { secret_key: 'PAYSTACK_SECRET_KEY' });
+  // Only the expected NAMES reach the seed, never an extra property (it could be a pasted key).
+  assert.deepEqual(paymentSecretNames({ ...jimmys, paystackSecretNames: { secret_key: 'PAYSTACK_SECRET_KEY', note: 'sk_test_pasted_by_mistake' } }), { secret_key: 'PAYSTACK_SECRET_KEY' });
+  assert.doesNotMatch(settingsSql({ ...jimmys, paystackSecretNames: { secret_key: 'PAYSTACK_SECRET_KEY', note: 'sk_test_pasted_by_mistake' } }, site), /pasted_by_mistake/);
+  // The function compares the stored origin to the browser's, so it must already be canonical.
+  for (const siteUrl of ['https://Jimmys-Burger-Bar.vercel.app', 'https://jimmys-burger-bar.vercel.app:443', 'https://jimmys-burger-bar.vercel.app/']) {
+    assert.ok(validateTenant({ ...jimmys, payments: { ...jimmys.payments, siteUrl } }, site).some((problem) => problem.includes('HTTPS site origin')), siteUrl);
+  }
   assert.throws(() => paymentSecretNames({ payments: { provider: 'paystack' }, paystackSecretNames: { secret_key: 'sk_test_abc' } }), /environment variable NAME/);
   assert.ok(validateTenant({ ...staging, payments: { ...staging.payments, mode: 'live' } }, { slug: staging.slug, timezone: 'Africa/Johannesburg', ordering: { payment: 'paystack' } })
     .some((problem) => problem.includes('must be sandbox for paystack')));

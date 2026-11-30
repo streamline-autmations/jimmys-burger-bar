@@ -25,7 +25,8 @@ nobody paid for.
   and `fulfilment: ['collection']`: `begin_payment` refuses anything but collection
   (`PAYMENT_COLLECTION_ONLY`), and there is no delivery preview or table payment on production.
 - **`POST /functions/v1/paystack/checkout`**: body `{restaurant, reference, contact}`, never an
-  amount. The Origin must equal `payments.site_url`. `begin_payment` re-checks the order, hours
+  amount. The Origin must equal `payments.site_url`. A reference not in the site's order-number
+  shape is refused (`BAD_REFERENCE`): the webhook could never match its charge back. `begin_payment` re-checks the order, hours
   and menu prices and returns the stored total. The function calls Paystack
   `transaction/initialize` with that total in cents (a string, `ZAR`), the per-attempt reference,
   `callback_url` `/track?ref=<ref>&pay=return` and `metadata` `{order_reference, cancel_action:
@@ -93,6 +94,15 @@ the dashboard and recorded with `record_payment_refund`. Only after that is the 
 - Kitchen push and guest alerts are provider-neutral (they fire on `paid_at`) but have not
   been tested with Paystack.
 - The `jimmys-staging` tenant still says Paystack, but the function now refuses staging.
+- After (h) the public URL takes Paystack test cards from anyone: a "paid" ticket with no
+  money. Whether ordering stays paused until the live key is Christiaan's decision
+  (PAYSTACK-ROLLOUT.md, top).
+- A payment confirmed in time can still be marked late: if the first webhook delivery fails
+  (503) and Paystack's retry (hourly in test mode) arrives after the 30-minute deadline,
+  `mark_order_paid` records it as paid but cancelled and flagged for review, because it uses
+  the time it is called, not Paystack's `paid_at`. Fixing that is a database change.
+- Paying from /track after looking an order up by **phone** fails with "look this order up with
+  the email address" (`begin_payment` matches the email only). Same as with Payfast.
 
 **Staging status, 2026-11-17.** Applied to the staging project `cagcpwlzqpolojpgewtw` only:
 all five migrations, `settings.jimmys-staging.sql`, `menu.jimmys-staging.sql`, and the

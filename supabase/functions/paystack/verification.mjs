@@ -26,7 +26,10 @@ export const attemptReference = (order, random = crypto.randomUUID()) => `${orde
 // Exactly generateOrderNumber's shape (src/lib/orderMessage.ts): prefix, MMDD, six of
 // REFERENCE_ALPHABET. Anything looser could map a crafted reference onto an order
 // it was not opened for; tests/paystack.test.mjs holds the two in step.
-const ATTEMPT = /^([A-Z]{2,3}-[0-9]{4}-[2-9A-HJKMNP-Z]{6})-[a-f0-9]{8}$/;
+const ORDER = '[A-Z]{2,3}-[0-9]{4}-[2-9A-HJKMNP-Z]{6}';
+const ATTEMPT = new RegExp(`^(${ORDER})-[a-f0-9]{8}$`);
+/** Checkout refuses any other reference: its charge could never be matched back by the webhook. */
+export const isOrderReference = (reference) => typeof reference === 'string' && new RegExp(`^${ORDER}$`).test(reference);
 export function orderReference(attempt) {
   const match = ATTEMPT.exec(typeof attempt === 'string' ? attempt : '');
   if (!match) throw Error('BAD_REFERENCE');

@@ -43,7 +43,8 @@ export function paymentSecretNames(infra) {
   if (!names || SECRET_KEYS[provider].some(key => !/^[A-Z][A-Z0-9_]+$/.test(names[key] ?? ''))) {
     throw new Error(`${field} must supply ${provider === 'payfast' ? 'four environment variable NAMES' : 'secret_key as an environment variable NAME'}`);
   }
-  return names;
+  // Only the expected keys reach the seed: an extra property could be a pasted credential.
+  return Object.fromEntries(SECRET_KEYS[provider].map((key) => [key, names[key]]));
 }
 
 export function validateTenant(infra, config) {
@@ -74,7 +75,7 @@ export function validateTenant(infra, config) {
   if (localTime && !infra.webhooks?.review) problems.push('reviewRequests.localTime is set but webhooks.review is null');
   const payment = config.ordering?.payment ?? 'on_collection';
   if ((infra.payments?.provider ?? 'on_collection') !== payment) problems.push('ordering.payment disagrees with infrastructure payments.provider');
-  if (infra.payments && (!['sandbox', 'live'].includes(infra.payments.mode) || !/^https:\/\/[^/?#]+$/.test(infra.payments.siteUrl ?? ''))) problems.push('payments needs mode sandbox/live and an HTTPS site origin');
+  if (infra.payments && (!['sandbox', 'live'].includes(infra.payments.mode) || !/^https:\/\/[^/?#]+$/.test(infra.payments.siteUrl ?? '') || new URL(infra.payments.siteUrl).origin !== infra.payments.siteUrl)) problems.push('payments needs mode sandbox/live and an HTTPS site origin, written exactly as the browser sends it (lower case, no port)');
   // The Paystack function refuses anything but test keys until going live is reviewed.
   if (infra.payments?.provider === 'paystack' && infra.payments.mode !== 'sandbox') problems.push('payments.mode must be sandbox for paystack: live Paystack is not reviewed yet');
   if (infra.payfastSecretNames || infra.paystackSecretNames || infra.payments?.provider === 'paystack') {

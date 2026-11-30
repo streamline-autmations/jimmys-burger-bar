@@ -17,7 +17,7 @@
 // payment_review_required for a refund, never a second ticket.
 // begin_payment still records one checkout event per order, as for Payfast.
 import { createClient } from 'npm:@supabase/supabase-js@2.109.0';
-import { attemptReference, checkKey, checkProject, checkTransaction, initialize, orderReference, parseEvent, verifySignature, verifyTransaction } from './verification.mjs';
+import { attemptReference, checkKey, checkProject, checkTransaction, initialize, isOrderReference, orderReference, parseEvent, verifySignature, verifyTransaction } from './verification.mjs';
 
 const json = (body: unknown, status = 200, origin?: string) => new Response(JSON.stringify(body), {
   status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store',
@@ -60,6 +60,7 @@ Deno.serve(async (request: Request) => {
       let input;
       try { input = JSON.parse(new TextDecoder().decode(bytes)); } catch { throw Error('INVALID_PAYLOAD'); }
       if (typeof input?.reference !== 'string' || input.reference.length > 100 || typeof input.contact !== 'string' || input.contact.length > 254 || input.restaurant !== 'jimmys') throw Error('INVALID_PAYLOAD');
+      if (!isOrderReference(input.reference)) throw Error('BAD_REFERENCE');
       const {data,error} = await db.rpc('begin_payment', {p_reference:input.reference,p_contact:input.contact,p_restaurant:input.restaurant,p_mode:mode});
       if (error) throw Error(error.message.match(/PAYMENT_[A-Z_]+|PAYMENTS_DISABLED|ORDERING_PAUSED/)?.[0] ?? 'DATABASE_UNAVAILABLE');
       const track = `${origin}/track?ref=${encodeURIComponent(data.reference)}`;

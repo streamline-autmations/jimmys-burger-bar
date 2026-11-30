@@ -9,14 +9,29 @@ here had been applied when this was written. How the code works: [`PAYMENTS.md`]
 other project. Until the live key is in (a separate reviewed change, see PAYMENTS.md), **do
 not share the production link**: a test card would put an unpaid order on the kitchen screen.
 
+**Decision for Christiaan before (h): what the public site does while it is on test keys.**
+(h) deploys to the URL existing customers already use (12 orders since September). Paystack's
+test cards are public, so after (h) *anyone* who reaches `/order` can create a "paid" kitchen
+ticket without money moving, and pay-on-collection ordering is gone. Not sharing the link does
+not stop existing bookmarks, Google results or old WhatsApp links. The two options:
+
+- **Keep online ordering paused** (recommended): leave `ordering.paused = 'true'` after the
+  cutover below, and unpause only while Christiaan runs (i), then pause again. Guests see the
+  paused message; nothing fake reaches the kitchen. Until the live key, online orders stop.
+- **Leave it open:** Jimmy's staff are told that every online order is a test until go-live
+  and must be checked in the Paystack dashboard before cooking.
+
 ## Before you start
 
 - **No backup exists** (free plan). Take whatever export Christiaan is willing to take first.
-- **Do (d), (e) and (h) back to back, while Jimmy's is closed** (Sunday, or after closing).
+- **Pause ordering before (d), and do (d), (e) and (h) back to back, while Jimmy's is closed.**
   From the moment the settings in (d) are applied, the database treats every new order as
   pay-first. The site still live on master knows nothing about payment, so an order placed
-  there in the gap is saved as "payment pending", never reaches the kitchen, and is released
-  30 minutes later while the guest believes it was placed. Keep the gap to minutes.
+  there in the gap (closing does not stop it: guests can pre-order for the next open day, and
+  an already-open checkout tab still submits) would be saved as "payment pending", never reach
+  the kitchen, and be released 30 minutes later while the guest believes it was placed. With
+  `ordering.paused = 'true'` set first, such an order is refused with an error the old site
+  shows instead. The settings file keeps an existing pause (`on conflict do nothing`).
 - (d) also switches on two things production does not have yet: **trading hours enforcement**
   (orders *and bookings* outside `venue.hours` are refused) and `phone.country_code`. Both are
   in the committed settings file already; this rollout is what applies them.
@@ -28,7 +43,7 @@ not share the production link**: a test card would put an unpaid order on the ki
 - `<ref>` below is `iqxxmvitbuxlpncpjzkx`. CLI commands run from the repo root on this branch,
   logged in (`supabase login`) as the account that owns the project.
 
-Recommended order: (a) (b) (c) (f) (g), then (d) (e) (h) together, then (i). (f) can go before
+Recommended order: (a) (b) (c) (f) (g), then pause, (d) (e) (h) together, then (i). (f) can go before
 (d) because `push.url` from (d) points at `kitchen-push`; if (f) comes later, a paid order's
 alert call fails quietly until it is deployed (the order itself is unaffected).
 
@@ -75,6 +90,16 @@ The database holds only the NAME (`payments.secret_names`).
 Check after (d): the forged-notification check in (i) answers `BAD_SIGNATURE`. That proves a
 test key is set without anyone reading it (a live key would answer `SANDBOX_ONLY`, a missing
 one `SERVER_CONFIGURATION`).
+
+## Pause, immediately before (d)
+
+```sql
+insert into public.app_settings (key, value, description) values ('ordering.paused', 'true', 'Pause new online payments')
+  on conflict (key) do update set value = 'true', updated_at = now();
+```
+
+Payments are still off at this point, so the pause changes nothing for the live site until (d)
+makes it pay-first; from then on new orders are refused until it is lifted.
 
 ## (d) Apply `supabase/seed/settings.jimmys.sql`
 
@@ -147,6 +172,19 @@ gh pr merge <number> --merge
 Vercel deploys master to `jimmys-burger-bar.vercel.app`. Check: the deployment is Ready
 (Vercel dashboard), and the checkout button on `/order` reads "Pay R… with Paystack".
 
+Then check nothing slipped through the gap (orders saved pay-first that never opened a checkout):
+
+```sql
+select o.order_no, o.created_at, o.payment_status from public.orders o
+where o.payment_status <> 'not_required'
+  and not exists (select 1 from public.payment_events e where e.order_id = o.id and e.kind = 'checkout');
+-- expect: no rows. Any row is a guest who thinks they ordered: contact them.
+```
+
+Lift the pause only according to the decision at the top (`update public.app_settings set
+value = 'false', updated_at = now() where key = 'ordering.paused';`, or the pause control on
+the staff screen).
+
 ## (i) One test-card order, and a forged-notification check
 
 The order fires the **real** n8n order webhook, so Jimmy's gets a real new-order message. Tell
@@ -162,7 +200,7 @@ them first, or do it while Christiaan is with them. Pick a collection time insid
    ```sql
    select order_no, total, payment_status, provider_payment_id, payment_review_required, status
    from public.orders where order_no = '<JB-...>';
-   select kind, status, amount, provider from public.payment_events e join public.orders o on o.id = e.order_id where o.order_no = '<JB-...>';
+   select e.kind, e.status, e.amount, e.provider from public.payment_events e join public.orders o on o.id = e.order_id where o.order_no = '<JB-...>';
    ```
    Expect `paid`, a numeric `provider_payment_id`, `false`, and two events (checkout, payment),
    provider `paystack`, amount equal to the total. The Paystack test dashboard shows the same
@@ -188,11 +226,11 @@ creating pay-first orders it cannot take payment for.
 | (a) migration | Usually leave it: inert without the `payments.*` settings. To remove it, run the reverse block below. It fails if any `paystack` payment event exists, which is correct: those records stay. |
 | (b) function | `supabase functions delete paystack --project-ref iqxxmvitbuxlpncpjzkx`. Without settings it refuses everything anyway. |
 | (c) secret | Dashboard → Edge Functions → Secrets → delete `PAYSTACK_SECRET_KEY`, or `supabase secrets unset PAYSTACK_SECRET_KEY --project-ref iqxxmvitbuxlpncpjzkx`. |
-| (d) settings | First `select public.expire_pending_payments();` so no order is left pending. Then `delete from public.app_settings where key in ('payments.provider','payments.mode','payments.restaurant','payments.site_url','payments.secret_names','push.url'); select cron.unschedule('restaurant-direct-payment-expiry');`. New orders go back to pay-on-collection. To also stop hours enforcement: `delete from public.app_settings where key = 'trading_hours';`. |
+| (d) settings | Pause first (the SQL above), then **wait until no order is pending**: `select count(*) from public.orders where payment_status = 'pending';` reaches 0 within about 35 minutes (30-minute deadline plus the 5-minute expiry job). Keep the function, secret and webhook in place meanwhile, or a guest who pays in that window is charged and never recorded. Then `delete from public.app_settings where key in ('payments.provider','payments.mode','payments.restaurant','payments.site_url','payments.secret_names','push.url'); select cron.unschedule('restaurant-direct-payment-expiry');`. New orders go back to pay-on-collection. To also stop hours enforcement: `delete from public.app_settings where key = 'trading_hours';`. |
 | (e) menu | Re-apply the seed from the commit production last matched: `git show <commit>:supabase/seed/menu.jimmys.sql`. This branch did not change it. |
 | (f) kitchen-push | Remove `push.url` (in the (d) rollback), or `supabase functions delete kitchen-push --project-ref iqxxmvitbuxlpncpjzkx` and delete the three VAPID secrets. |
 | (g) dashboard | Clear the Test Webhook URL (or point it back at staging). |
-| (h) site | Vercel → `jimmys-burger-bar` → Deployments → the previous production deployment → Instant Rollback. Then `git revert -m 1 <merge commit>` on master so the next push does not redeploy it. |
+| (h) site | Do the (d) rollback's pause and wait first. Vercel → `jimmys-burger-bar` → Deployments → the previous production deployment → Instant Rollback. Then `git revert -m 1 <merge commit>` on master so the next push does not redeploy it. |
 | (i) test order | Cancel it in /admin. Test money is not real; nothing to refund. |
 
 Reverse of (a):

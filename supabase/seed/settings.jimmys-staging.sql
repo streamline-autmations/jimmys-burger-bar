@@ -11,10 +11,10 @@ values
   ('push.url', 'https://cagcpwlzqpolojpgewtw.supabase.co/functions/v1/kitchen-push', 'kitchen-push Edge Function: lock-screen alerts for paid orders'),
   ('webhook.status', 'https://dockerfile-1n82.onrender.com/webhook/jimmys-stage-email-status-47a53966-598c-43f8-8438-b7aad4e10024', 'Single-use tickets for guest email updates'),
   ('email.review_optout_url', 'https://dockerfile-1n82.onrender.com/webhook/jimmys-stage-email-stop-6b52848a-9577-4136-ad31-0b861fa5c160', 'Review email preferences confirmation page'),
-  ('payments.secret_names', '{"merchant_id":"PAYFAST_MERCHANT_ID","merchant_key":"PAYFAST_MERCHANT_KEY","passphrase":"PAYFAST_PASSPHRASE","mode":"PAYFAST_MODE"}', 'Environment variable names only, never credentials'),
+  ('payments.secret_names', '{"secret_key":"PAYSTACK_SECRET_KEY"}', 'Environment variable names only, never credentials'),
   ('delivery.zone', '{"bands":[{"fee":39,"suburbs":["Meyerton central","Meyerton Park","Riversdale","Kookrus"]},{"fee":49,"suburbs":["Rothdene","Henley on Klip","Daleside"]}],"hours":["11:00","19:30"],"minimum":null}', 'Delivery preview: suburbs, example fees and hours create_delivery_order prices from'),
-  ('payments.provider', 'payfast', 'Hosted payment provider'),
-  ('payments.mode', 'sandbox', 'Must match Edge Function PAYFAST_MODE'),
+  ('payments.provider', 'paystack', 'Hosted payment provider'),
+  ('payments.mode', 'sandbox', 'Payfast: must match PAYFAST_MODE. Paystack: sandbox means test keys only'),
   ('payments.restaurant', 'jimmys-staging', 'Expected checkout restaurant'),
   ('payments.site_url', 'https://jimmys-staging.vercel.app', 'Trusted return/cancel origin')
 on conflict (key) do update set

@@ -223,10 +223,13 @@ export const jimmys = defineRestaurant({
   },
 
   ordering: {
+    // Paystack TEST keys on production (2026-11-29): the link must not be shared
+    // until the live key is in. See docs/restaurant-direct/PAYSTACK-ROLLOUT.md.
+    payment: "paystack",
     orderPrefix: "JB",
-    // Collection is the offer. Delivery and table service remain available as
-    // request modes but are not guaranteed, so a venue without them omits them.
-    fulfilment: ["collection", "delivery", "table"] as const,
+    // Pay-first online orders are collection only: begin_payment refuses any other
+    // type, and delivery needs an agreed zone, fees and rider first.
+    fulfilment: ["collection"],
     // Shown when a customer picks a day the restaurant is closed. Tenant copy,
     // because "contact us about Coffee & Cars" means nothing to another venue.
     closedDayNote: "Choose an open day. For Coffee & Cars Sundays, contact Jimmy's to check the event date.",

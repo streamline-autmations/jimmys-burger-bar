@@ -86,8 +86,8 @@ export function defineRestaurant(config: RestaurantConfig): RestaurantConfig {
   }
 
   const delivery = config.ordering?.deliveryPreview;
-  if (config.ordering?.payment === 'payfast' && config.ordering.fulfilment?.includes('delivery') && !delivery) {
-    problems.push('ordering.fulfilment offers delivery with payfast, so ordering.deliveryPreview must say where and at what fee');
+  if ((config.ordering?.payment === 'payfast' || config.ordering?.payment === 'paystack') && config.ordering.fulfilment?.includes('delivery') && !delivery) {
+    problems.push('ordering.fulfilment offers delivery with online payment, so ordering.deliveryPreview must say where and at what fee');
   }
   if (delivery) {
     const hhmm = /^([01]\d|2[0-3]):[0-5]\d$/;

@@ -3,7 +3,7 @@
 // (no browser support, the demo, a tenant that does not take payments) or the
 // permission is blocked, the screen keeps its sound alert and says nothing.
 
-import { config } from '../../config';
+import { payFirst } from '../../core/tenant';
 import { data as db } from '../../core/data';
 
 export type PushState = 'unavailable' | 'off' | 'on';
@@ -11,7 +11,7 @@ export type PushState = 'unavailable' | 'off' | 'on';
 const SCOPE = '/admin/';
 
 const supported = () =>
-  config.ordering.payment === 'payfast' && !!db.savePushSubscription && window.isSecureContext &&
+  payFirst && !!db.savePushSubscription && window.isSecureContext &&
   'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
 const decode = (base64url: string) =>

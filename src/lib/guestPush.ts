@@ -7,9 +7,8 @@
 // iPhone only allows web push for a site added to the Home Screen (iOS 16.4+),
 // so in Safari the opt-in explains that instead of offering a button that fails.
 
-import { config } from '../config';
 import { data as db } from '../core/data';
-import { storageKey } from '../core/tenant';
+import { payFirst, storageKey } from '../core/tenant';
 import { isStandalone, platformOf } from './installApp';
 
 export type AlertState = 'unavailable' | 'needs-home-screen' | 'blocked' | 'off' | 'on';
@@ -37,7 +36,7 @@ export function alertState(reference: string): AlertState {
   if (!db.addGuestPush) return 'unavailable';
   if (simulated()) return readAlertReferences().includes(reference) ? 'on' : 'off';
   // Pay-first tenants only, like the kitchen alerts: only they have push.url and the migration.
-  if (config.ordering.payment !== 'payfast') return 'unavailable';
+  if (!payFirst) return 'unavailable';
   const ios = typeof navigator !== 'undefined' && platformOf(navigator.userAgent, navigator.maxTouchPoints) === 'ios';
   if (!browserSupports()) return ios && !isStandalone() ? 'needs-home-screen' : 'unavailable';
   if (Notification.permission === 'denied') return 'blocked';

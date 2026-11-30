@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { config } from '../config';
-import { payFirst } from '../core/tenant';
+import { payFirst, paymentProvider } from '../core/tenant';
 import { useAppShell } from '../lib/appShell';
 import { data as db } from '../core/data';
 import { addressProvider } from '../lib/addressSearch';
@@ -10,7 +10,7 @@ import { addressProvider } from '../lib/addressSearch';
 // for both). Written from what the code actually stores and sends:
 //   orders/bookings  -> create_order / create_booking; the host is named by the data adapter (storedWith)
 //   notifications    -> the order/booking/review webhooks (supabase/tenants/<slug>.json)
-//   payment          -> Payfast hosted checkout (supabase/functions/payfast)
+//   payment          -> Payfast or Paystack hosted checkout (supabase/functions/<provider>)
 //   address lookup   -> Geoapify when VITE_GEOAPIFY_KEY is set, else Photon (src/lib/addressSearch.ts)
 //   order alerts     -> guest_push_subscriptions (20261119120000), deleted on completion
 //   device storage   -> cartStore, payment.ts, installApp.ts, orderHistory.ts, App.tsx
@@ -96,7 +96,7 @@ export const Privacy: React.FC = () => {
                 ? <li><strong>{db.storedWith}</strong> stores orders{config.features.reservations ? ' and bookings' : ''} in its cloud database for us.</li>
                 : <li>In this demonstration, orders{config.features.reservations ? ' and bookings' : ''} are fictional and stay in this browser.</li>}
               <li><strong>Our notification service</strong> receives each new order{config.features.reservations ? ' and booking' : ''} and status changes so it can email you and alert staff. It is run for {name} by Streamline Automations, which built this website.</li>
-              {payFirst && <li><strong>Payfast</strong> takes your payment on its own page. Your card or bank details go to Payfast, never to us.</li>}
+              {payFirst && <li><strong>{paymentProvider}</strong> takes your payment on its own page. Your card or bank details go to {paymentProvider}, never to us.</li>}
               {addressLookup && (addressProvider() === 'geoapify'
                 ? <li><strong>Geoapify</strong>, the address search we use, receives the street address you type into the delivery address box, with your device's internet address, to suggest matching addresses. Nothing else is sent with it.</li>
                 : <li><strong>Photon</strong> (by komoot) receives the street address you type into the delivery address box, with your device's internet address, to suggest a match. Nothing else is sent with it.</li>)}

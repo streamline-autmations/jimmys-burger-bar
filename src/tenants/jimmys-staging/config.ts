@@ -17,7 +17,7 @@ export const config = defineRestaurant({
   slug: 'jimmys-staging',
   ordering: {
     ...jimmys.ordering,
-    payment: 'payfast',
+    payment: 'paystack',
     fulfilment: ['collection', 'delivery'],
     // A showcase of how paid delivery would work, for the owner meeting. The zone,
     // fees, hours and rider are EXAMPLES: no rider or courier has been agreed and

@@ -2,6 +2,11 @@
 [functions.payfast]
 verify_jwt = false
 
+# Paystack cannot attach a Supabase JWT either. /checkout checks the Origin;
+# /webhook checks x-paystack-signature and re-verifies with Paystack's API.
+[functions.paystack]
+verify_jwt = false
+
 # Called by pg_net from queue_order_push, which cannot attach a JWT. It only
 # claims order_push rows the trigger queued, so an outside call sends nothing.
 [functions.kitchen-push]

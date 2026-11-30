@@ -1,5 +1,5 @@
 // Browser side of pay-first checkout: remembering the unpaid order across the
-// trip to Payfast, and handing the guest over.
+// trip to the payment page, and handing the guest over.
 
 import { config } from '../config';
 import { storageKey } from '../core/tenant';
@@ -29,8 +29,15 @@ export const writePending = (value: PendingPayment | null): void => {
   } catch { /* Storage may be disabled. The tracking page then asks for the email. */ }
 };
 
-/** Posts the signed fields to the payment page, in the order the server signed them. */
+/**
+ * Payfast: posts the signed fields to the payment page, in the order the server signed them.
+ * Paystack: no fields, just the page's own URL, which a GET form would strip of its path query.
+ */
 export function submitHostedForm({ action, fields }: PaymentHandoff): void {
+  if (Object.keys(fields).length === 0) {
+    window.location.assign(action);
+    return;
+  }
   const form = document.createElement('form');
   form.method = 'POST';
   form.action = action;

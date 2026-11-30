@@ -3,7 +3,7 @@ import { ArrowLeft, Bell, BellOff, BellRing, Bike, MapPin, Maximize, MessageCirc
 import { Link } from 'react-router-dom';
 import { config } from '../../config';
 import { ConflictError, data as db } from '../../core/data';
-import { deliveryRun, payFirst } from '../../core/tenant';
+import { deliveryRun, payFirst, paymentProvider } from '../../core/tenant';
 import { useOnlineStatus } from '../../lib/useOnlineStatus';
 import { formatTimeOnly } from './adminUtils';
 import { formatCartMoney } from '../../lib/cartStore';
@@ -203,7 +203,7 @@ const Ticket: React.FC<{
         )}
         {onTheRoad && manager && (confirmFailed ? (
           <div className="rounded-xl bg-accent/20 p-3 ring-1 ring-accent" role="group" aria-label="Confirm failed delivery">
-            <p className="text-sm font-bold">Delivery failed? The order closes and the {money(order.total)} payment goes to refund pending. Refund it in the Payfast dashboard.</p>
+            <p className="text-sm font-bold">Delivery failed? The order closes and the {money(order.total)} payment goes to refund pending. Refund it in the {paymentProvider} dashboard.</p>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <button type="button" disabled={busy} onClick={onFailed} className="min-h-11 rounded-lg bg-ink px-3 font-bold text-surface disabled:opacity-50">Yes, delivery failed</button>
               <button type="button" onClick={() => setConfirmFailed(false)} className="min-h-11 rounded-lg bg-surface px-3 font-bold text-ink ring-1 ring-ink/20">Keep it</button>
@@ -353,7 +353,7 @@ export const AdminKitchen: React.FC = () => {
     try {
       await db.markDeliveryFailed(order.id);
       setData((current) => current.filter((item) => item.id !== order.id));
-      setNotice(`Order ${order.order_no} closed as a failed delivery. Its payment is now refund pending: refund it in the Payfast dashboard and record it.`);
+      setNotice(`Order ${order.order_no} closed as a failed delivery. Its payment is now refund pending: refund it in the ${paymentProvider} dashboard and record it.`);
     } catch {
       setNotice(`Order ${order.order_no} was not marked failed. Check the connection, then tap again.`);
     } finally {

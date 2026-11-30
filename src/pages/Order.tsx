@@ -5,7 +5,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Minus, Plus, ShoppingBag, ArrowLeft, PartyPopper, Download, MessageCircle, Search, WifiOff, Clock3 } from 'lucide-react';
 import { config } from '../config';
-import { formatMoney, menuPrice, toStoredAmount, storageKey, copy, payFirst, orderCategories, orderCtaLabel } from '../core/tenant';
+import { formatMoney, menuPrice, toStoredAmount, storageKey, copy, payFirst, paymentProvider, orderCategories, orderCtaLabel } from '../core/tenant';
 import { Starburst } from '../components/Starburst';
 import {
   useCartStore,
@@ -1164,7 +1164,7 @@ export const Order: React.FC = () => {
               </dl>
             </section>
             {payFirst
-              ? <p className="mb-4 text-sm text-ink/75">We use your contact details to manage this order. Marketing is not opted in. You pay now on Payfast, and your {paidDelivery ? 'delivery' : 'collection'} time is confirmed when {config.venue.name} accepts the order.</p>
+              ? <p className="mb-4 text-sm text-ink/75">We use your contact details to manage this order. Marketing is not opted in. You pay now on {paymentProvider}, and your {paidDelivery ? 'delivery' : 'collection'} time is confirmed when {config.venue.name} accepts the order.</p>
               : <p className="mb-4 text-sm text-ink/75">We use your contact details to manage this order. Marketing is not opted in. Your requested time is subject to confirmation, and you pay when you collect.</p>}
 
             {!online && !failure && (
@@ -1212,13 +1212,13 @@ export const Order: React.FC = () => {
                   disabled={isSubmitting || redirecting}
                   className="w-full min-h-14 inline-flex items-center justify-center gap-2.5 bg-primary text-surface rounded-full font-display font-bold text-base transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none shadow-lg shadow-primary/20"
                 >
-                  {redirecting ? 'Taking you to Payfast…'
+                  {redirecting ? `Taking you to ${paymentProvider}…`
                     : isSubmitting ? (payFirst ? 'Saving your order…' : 'Placing order…')
-                    : payFirst ? `Pay ${formatCartMoney(payTotal)} with Payfast`
+                    : payFirst ? `Pay ${formatCartMoney(payTotal)} with ${paymentProvider}`
                     : `Place order · ${formatCartMoney(total)}`}
                 </button>
                 {payFirst && (
-                  <p className="mt-3 text-center text-sm text-ink/70">You will leave this site to pay on Payfast. Your order reaches the kitchen only once Payfast confirms the payment.</p>
+                  <p className="mt-3 text-center text-sm text-ink/70">You will leave this site to pay on {paymentProvider}. Your order reaches the kitchen only once {paymentProvider} confirms the payment.</p>
                 )}
               </>
             )}

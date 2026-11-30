@@ -17,7 +17,7 @@ const bacon = jimmys.menu.categories.find(category => category.name === 'Extras'
 const items = [{ name: burger.name, qty: 2, unit_price: burger.price, extras: [{ name: bacon.name, price: bacon.price }] }];
 const order = { ...guest, customer_name: 'Sample guest', order_no, order_type: 'collection', requested_time: '2026-11-20T17:00:00Z',
   total: 2 * (burger.price + bacon.price), items };
-const booking = { ...guest, name: 'Sample guest', date: '2026-11-21', time: '18:30:00', guests: 4, seating: 'Inside' };
+const booking = { ...guest, name: 'Sample guest', date: '2026-11-21', time: '18:30:00', guests: 4, seating: 'Inside', occasion: 'Birthday' };
 const groups = [
   ['Orders', [
     ['paid', 'Payment received', { kind: 'order.received', audience: 'guest', order: { ...order, paid_at } }],

@@ -204,7 +204,7 @@ export function createSeed(now: Date = new Date()): DemoRecords {
 
   const booking = (
     id: number, status: Booking['status'], key: string, dayOffset: number, time: string,
-    guestsCount: number, seating: string, notes: string | null, createdMinutes: number,
+    guestsCount: number, seating: string, notes: string | null, createdMinutes: number, occasion: string | null = null,
   ): Booking => {
     const who = guest(key);
     return {
@@ -218,6 +218,7 @@ export function createSeed(now: Date = new Date()): DemoRecords {
       booking_time: `${time}:00`,
       seating_preference: seating,
       notes,
+      occasion,
       status,
       marketing_consent: false,
       created_at: minutes(createdMinutes),
@@ -226,7 +227,7 @@ export function createSeed(now: Date = new Date()): DemoRecords {
   };
 
   const bookings: Booking[] = [
-    booking(1, 'pending', 'megan', 0, '18:30', 4, 'Inside', 'Birthday dinner, one high chair please.', -45),
+    booking(1, 'pending', 'megan', 0, '18:30', 4, 'Inside', 'One high chair please.', -45, 'Birthday'),
     booking(2, 'pending', 'aisha', 0, '19:00', 2, 'Outside', null, -20),
     booking(3, 'confirmed', 'pieter', 0, '12:30', 6, 'No preference', null, -1440),
     booking(4, 'confirmed', 'sipho', 0, '13:00', 2, 'Outside', null, -300),
@@ -235,7 +236,7 @@ export function createSeed(now: Date = new Date()): DemoRecords {
     booking(7, 'pending', 'nomsa', 1, '18:00', 5, 'Outside', null, -90),
     booking(8, 'confirmed', 'chantel', 2, '19:00', 4, 'Inside', null, -200),
     booking(9, 'pending', 'kagiso', 2, '12:00', 3, 'No preference', null, -35),
-    booking(10, 'confirmed', 'johan', 3, '13:00', 8, 'Inside', 'Team lunch.', -2880),
+    booking(10, 'confirmed', 'johan', 3, '13:00', 8, 'Inside', 'Team lunch.', -2880, 'Corporate function'),
     booking(11, 'confirmed', 'lerato', -2, '19:00', 2, 'Inside', null, -4320),
     booking(12, 'confirmed', 'anri', -3, '18:30', 6, 'Outside', null, -5760),
   ];

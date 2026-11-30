@@ -29,6 +29,8 @@ export interface BookingEmailData {
   time: string;
   guests: number;
   seating?: string;
+  /** On the request webhook from 20261130120000. Status emails do not carry it yet. */
+  occasion?: string | null;
   notes?: string;
 }
 
@@ -175,6 +177,7 @@ export function renderNotificationEmail(brand: EmailBrand, siteUrl: string, even
         : staff ? 'New table request' : 'Table request received';
       const details: EmailRow[] = [['Date', date], ['Time', booking.time.slice(0, 5) + ' (' + venue.timeLabel + ')'], ['Guests', String(booking.guests)]];
       if (booking.seating) details.push(['Seating preference', booking.seating]);
+      if (booking.occasion) details.push(['Occasion', booking.occasion]);
       if (booking.notes) details.push(['Booking notes', booking.notes]);
       if (staff) details.push(['Guest', booking.name], ['Guest phone', booking.phone], ['Guest email', booking.email]);
       return output({

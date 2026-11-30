@@ -173,21 +173,32 @@ export const Navbar: React.FC = () => {
                 ))}
 
                 </div>
-                {/* Ordering is the one call to action, so it appears once, as the button. */}
-                {config.features.ordering && (
+                {/* Ordering is the one call to action, so it is the only filled button.
+                    Booking sits beside it, outlined, as the secondary way in. */}
+                {(config.features.ordering || config.features.reservations) && (
                   <motion.div
                     initial={{ opacity: 0, y: 14 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.4, delay: 0.35, ease: EASE }}
-                    className="mt-8 self-start"
+                    className="mt-8 flex flex-wrap items-center gap-3"
                   >
-                    <Link
-                      to="/order"
-                      aria-current={location.pathname === '/order' ? 'page' : undefined}
-                      className="block bg-accent text-ink px-8 py-4 rounded-full font-display font-bold text-lg transition-transform duration-200 hover:scale-[1.03] active:scale-[0.97]"
-                    >
-                      {orderCtaLabel}
-                    </Link>
+                    {config.features.ordering && (
+                      <Link
+                        to="/order"
+                        aria-current={location.pathname === '/order' ? 'page' : undefined}
+                        className="block bg-accent text-ink px-8 py-4 rounded-full font-display font-bold text-lg transition-transform duration-200 hover:scale-[1.03] active:scale-[0.97]"
+                      >
+                        {orderCtaLabel}
+                      </Link>
+                    )}
+                    {config.features.reservations && (
+                      <Link
+                        to="/visit#book"
+                        className="block border border-surface/35 text-surface px-7 py-[15px] rounded-full font-display font-bold text-lg transition-colors hover:bg-surface hover:text-ink"
+                      >
+                        Book a table
+                      </Link>
+                    )}
                   </motion.div>
                 )}
 

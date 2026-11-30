@@ -418,6 +418,29 @@ test('booking requests outside what the form allows are refused', async () => {
   assert.equal(staffInsert, 'confirmed', 'the project owner can still import confirmed bookings');
 });
 
+test('the public can name an occasion, bounded, and it reaches the booking webhook', async () => {
+  await asRole(db, 'anon', async () => {
+    const ref = crypto.randomUUID();
+    await db.query(`insert into public.bookings (id, name, email, phone, guests, booking_date, booking_time, occasion)
+      values ($1, 'Occasion Example', 'occasion@example.com', '082 300 0010', 6, '${openDay(3)}', '19:00', 'Birthday')`, [ref]);
+    await db.exec('savepoint probe');
+    await assert.rejects(db.query(`insert into public.bookings (name, email, phone, guests, booking_date, booking_time, occasion)
+      values ('Long Example', 'long@example.com', '082 300 0011', 2, '${openDay(3)}', '19:00', $1)`, ['x'.repeat(61)]), /invalid booking request/, 'over 60');
+    await db.exec('rollback to savepoint probe');
+    await assert.rejects(db.query(`insert into public.bookings (name, email, phone, guests, booking_date, booking_time, occasion, status)
+      values ('Forge Example', 'forge2@example.com', '082 300 0012', 2, '${openDay(3)}', '19:00', 'Birthday', 'confirmed')`), /permission denied/, 'status');
+    await db.exec('rollback to savepoint probe');
+    // asRole rolls back on exit, so read the saved row in the same transaction.
+    await db.exec('reset role');
+    assert.deepEqual(await one(`select occasion, status from public.bookings where id = $1`, [ref]), { occasion: 'Birthday', status: 'pending' });
+    const queued = await one(`select q.body from public.notification_log l join net.http_request_queue q on q.id = l.request_id where l.reference = $1`, [ref]);
+    assert.equal(queued.body.occasion, 'Birthday');
+  });
+  // The column check holds even for the owner, whom the sanitiser trusts.
+  await assert.rejects(asRole(db, 'postgres', () => db.query(`insert into public.bookings (name, email, phone, guests, booking_date, booking_time, occasion)
+    values ('Owner Example', 'owner@example.com', '082 300 0013', 2, '${openDay(3)}', '19:00', $1)`, ['x'.repeat(61)])), /bookings_occasion_length/);
+});
+
 // ---------------------------------------------------------------------------
 // Extras ("Extra Bacon") are priced by the server, like dishes.
 // ---------------------------------------------------------------------------

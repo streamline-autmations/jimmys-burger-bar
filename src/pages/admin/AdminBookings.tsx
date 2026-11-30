@@ -76,6 +76,7 @@ const BookingTicket: React.FC<{ booking: Booking; actions: React.ReactNode; dock
           </Fact>
           <Fact label="Party">{guestsLabel(booking.guests)}</Fact>
           <Fact label="Seating">{booking.seating_preference}</Fact>
+          {booking.occasion && <Fact label="Occasion">{booking.occasion}</Fact>}
         </dl>
 
         {booking.status === 'cancelled' ? (
@@ -274,6 +275,7 @@ export const AdminBookings: React.FC = () => {
                       <span className={`block truncate text-base font-bold ${closed ? 'text-ink/70' : 'text-ink'}`}>{booking.name}</span>
                       <span className="mt-0.5 block truncate text-sm text-ink/65">
                         {guestsLabel(booking.guests)}, {booking.seating_preference.toLowerCase()}
+                        {booking.occasion && <>, {booking.occasion.toLowerCase()}</>}
                         {booking.notes && <span className="font-semibold text-ink/75">. Has a note</span>}
                       </span>
                     </span>

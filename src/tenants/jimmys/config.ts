@@ -217,6 +217,9 @@ export const jimmys = defineRestaurant({
   // Direct orders are stored atomically in Supabase; notifications run externally.
   booking: {
     seatingOptions: ["No preference", "Inside", "Outside", "Smoking area", "Non-smoking area"],
+    // Starting list: Birthday and Corporate function were asked for, the rest are suggestions
+    // for Jimmy's to confirm. Change freely (60 characters max each), no migration needed.
+    occasionOptions: ["Birthday", "Anniversary", "Corporate function", "Family get-together", "Farewell", "Other celebration"],
     minGuests: 1,
     maxGuests: 12,
     maxDaysAhead: 90,

@@ -59,6 +59,10 @@ export function defineRestaurant(config: RestaurantConfig): RestaurantConfig {
     problems.push('booking.maxDaysAhead must be a whole number of days, 0 or more');
   }
   if (!config.booking?.seatingOptions?.length) problems.push('booking.seatingOptions must list at least one option');
+  const occasions = config.booking?.occasionOptions ?? [];
+  if (occasions.some((option) => !option.trim() || option.length > 60) || new Set(occasions).size !== occasions.length) {
+    problems.push('booking.occasionOptions must be unique, non-empty and at most 60 characters each');
+  }
   if (!(config.booking?.minGuests >= 1 && config.booking.maxGuests >= config.booking.minGuests)) {
     problems.push('booking.minGuests must be at least 1 and no more than booking.maxGuests');
   }

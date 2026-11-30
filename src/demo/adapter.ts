@@ -201,6 +201,7 @@ export const adapter: DataAdapter = {
         booking_time: `${booking.bookingTime}:00`,
         seating_preference: booking.seatingPreference,
         notes: booking.notes,
+        occasion: booking.occasion,
         status: 'pending',
         marketing_consent: false,
         created_at: now,

@@ -33,6 +33,7 @@ const emptyBooking = () => ({
   guests: String(Math.min(2, config.booking.maxGuests)),
   date: '', time: '',
   seating: config.booking.seatingOptions[0],
+  occasion: '',
   notes: '',
 });
 
@@ -57,7 +58,8 @@ export const Booking: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
   // a later refusal only proves the RETRY saved nothing, not the first send.
   const attemptWasUncertain = useRef(false);
   const mounted = useRef(true);
-  useEffect(() => () => { mounted.current = false; }, []);
+  // Set true on mount too: React StrictMode (dev) runs the cleanup once before the real mount, as in Order.tsx.
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const sending = useRef(false);
   const noticeRef = useRef<HTMLDivElement>(null);
   const confirmedHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -169,6 +171,7 @@ export const Booking: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
       bookingDate: booking.date,
       bookingTime: booking.time,
       seatingPreference: booking.seating,
+      occasion: booking.occasion || null,
       notes: booking.notes.trim() || null,
       marketingConsent: false,
     });
@@ -222,7 +225,7 @@ export const Booking: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
           {copy.booking.confirmedHeading}
         </h2>
         <p className="text-ink/65 text-lg mt-5">
-          A table for {details.guests} on {details.date} at {details.time}, with {details.seating.toLowerCase()} seating preferred.
+          A table for {details.guests} on {details.date} at {details.time}, with {details.seating.toLowerCase()} seating preferred.{details.occasion && ` Occasion: ${details.occasion}.`}
         </p>
         <p className="mt-4 text-sm text-ink/65">
           Reference <span className="block break-all font-display text-base font-bold text-primary">{reference}</span>
@@ -245,6 +248,7 @@ export const Booking: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
     );
   }
 
+  const occasions = config.booking.occasionOptions ?? [];
   const guestOptions = Array.from(
     { length: config.booking.maxGuests - config.booking.minGuests + 1 },
     (_, index) => config.booking.minGuests + index,
@@ -258,7 +262,7 @@ export const Booking: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
           <h1 className="font-display text-4xl md:text-6xl font-extrabold text-ink mt-1">{copy.booking.heading}</h1>
           <p className="text-ink/60 text-lg mt-3">Tell us when you’re coming and how you like to sit.</p>
         </motion.div>
-        <motion.form {...fadeInUp} noValidate onSubmit={submit} className="bg-surface rounded-2xl p-6 md:p-8 border border-ink/10 space-y-5" aria-busy={submitting}>
+        <motion.form {...fadeInUp} noValidate onSubmit={submit} tabIndex={-1} className="outline-none bg-surface rounded-2xl p-6 md:p-8 border border-ink/10 space-y-5" aria-busy={submitting}>
           <ErrorSummary ref={form.summaryRef} items={form.submitted ? summaryItems : []} />
 
           <fieldset disabled={locked} className="space-y-5">
@@ -295,15 +299,27 @@ export const Booking: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
                 {(control) => <input {...control} disabled={!booking.date || !selectedHours} type="time" min={selectedHours?.open} max={latestTime(selectedHours?.close)} value={booking.time} onChange={(e) => update('time', e.target.value)} onBlur={() => form.blur('time')} className="booking-input" />}
               </FormField>
             </div>
-            <FormField label="Preferred seating">
-              {(control) => (
-                <select {...control} value={booking.seating} onChange={(e) => update('seating', e.target.value)} className="booking-input">
-                  {config.booking.seatingOptions.map((option) => <option key={option}>{option}</option>)}
-                </select>
+            <div className={`grid grid-cols-1 gap-4 ${occasions.length ? 'sm:grid-cols-2' : ''}`}>
+              <FormField label="Preferred seating">
+                {(control) => (
+                  <select {...control} value={booking.seating} onChange={(e) => update('seating', e.target.value)} className="booking-input">
+                    {config.booking.seatingOptions.map((option) => <option key={option}>{option}</option>)}
+                  </select>
+                )}
+              </FormField>
+              {occasions.length > 0 && (
+                <FormField label="Occasion" required={false}>
+                  {(control) => (
+                    <select {...control} value={booking.occasion} onChange={(e) => update('occasion', e.target.value)} className="booking-input">
+                      <option value="">No occasion</option>
+                      {occasions.map((option) => <option key={option}>{option}</option>)}
+                    </select>
+                  )}
+                </FormField>
               )}
-            </FormField>
+            </div>
             <FormField label="Anything else?" required={false}>
-              {(control) => <textarea {...control} maxLength={500} value={booking.notes} onChange={(e) => update('notes', e.target.value)} className="booking-input min-h-24" placeholder="Birthday, wheelchair access, high chair…" />}
+              {(control) => <textarea {...control} maxLength={500} value={booking.notes} onChange={(e) => update('notes', e.target.value)} className="booking-input min-h-24" placeholder={occasions.length ? 'Wheelchair access, high chair…' : 'Birthday, wheelchair access, high chair…'} />}
             </FormField>
             <p className="text-sm text-ink/75">
               Times are {config.venue.timeLabel}. This is a request, subject to confirmation. We use your contact details to manage your booking. Marketing is not opted in.

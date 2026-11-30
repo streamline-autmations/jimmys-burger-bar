@@ -119,7 +119,8 @@ export const Booking: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
 
     sending.current = true;
     setSubmitting(true);
-    if (sentPayload.current?.id !== payload.id) sentDetails.current = booking;
+    // A fresh submit (even under the same reference after a refusal) shows what was just sent; a retry re-sends the same object.
+    if (sentPayload.current !== payload) sentDetails.current = booking;
     sentPayload.current = payload;
     writeSession(ATTEMPT_KEY, payload.id);
     // Only clear the checkpoint if it is still ours. A send that finishes after

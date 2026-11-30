@@ -126,7 +126,7 @@ export const AppShell: React.FC<{ pages: AppPages; onMount: () => void }> = ({ p
     // "Book a table" opens /visit#book: land on the form, not the top of Visit.
     if (location.pathname === '/visit' && location.hash) return revealAnchor(location.hash, 'instant');
     window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [location.pathname, location.search, location.hash]);
+  }, [location.pathname, location.search, location.hash, location.key]);
 
   return (
     <MotionConfig reducedMotion="user">

@@ -21,6 +21,10 @@ not stop existing bookmarks, Google results or old WhatsApp links. The two optio
 - **Leave it open:** Jimmy's staff are told that every online order is a test until go-live
   and must be checked in the Paystack dashboard before cooking.
 
+**Decided 2026-11-30 by Christiaan: leave it open.** The site is not publicly launched (the
+link has not been shared), so ordering is unpaused after the cutover. Revisit if the link
+starts circulating before the live key.
+
 ## Before you start
 
 - **No backup exists** (free plan). Take whatever export Christiaan is willing to take first.

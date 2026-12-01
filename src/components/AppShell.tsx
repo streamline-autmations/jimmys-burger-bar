@@ -7,6 +7,7 @@ import { todayHoursLabel } from '../core/tenant';
 import { EASE, STAMP_EASE } from '../lib/motion';
 import { selectCartCount, useCartStore } from '../lib/cartStore';
 import { ErrorBoundary } from './ErrorBoundary';
+import { revealAnchor } from '../lib/revealAnchor';
 import { Logo } from './Logo';
 
 // The installed app: what opens from the home screen icon or the Android app.
@@ -122,8 +123,10 @@ export const AppShell: React.FC<{ pages: AppPages; onMount: () => void }> = ({ p
   // 'instant' overrides the site-wide smooth scrolling, which made a tab switch glide.
   useEffect(() => {
     if (location.pathname === '/privacy' && location.hash === '#delete') return;
+    // "Book a table" opens /visit#book: land on the form, not the top of Visit.
+    if (location.pathname === '/visit' && location.hash) return revealAnchor(location.hash, 'instant');
     window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [location.pathname, location.search, location.hash]);
+  }, [location.pathname, location.search, location.hash, location.key]);
 
   return (
     <MotionConfig reducedMotion="user">

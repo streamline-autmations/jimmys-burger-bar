@@ -19,6 +19,7 @@ export async function generateBookingConfirmation(booking: {
   date: string;
   time: string;
   seating: string;
+  occasion?: string;
   notes: string;
 }): Promise<void> {
   const pdf = await GuestPdf.create({ reference: booking.reference, refLabel: 'Booking', headline: 'Table request received' });
@@ -50,6 +51,7 @@ export async function generateBookingConfirmation(booking: {
   pdf.y += 30;
 
   pdf.row('Seating preference', booking.seating);
+  if (booking.occasion) pdf.row('Occasion', booking.occasion);
   pdf.row('Name', booking.name);
   pdf.row('Email', booking.email);
   pdf.row('Phone', booking.phone);

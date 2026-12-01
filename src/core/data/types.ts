@@ -55,6 +55,8 @@ export interface NewBooking {
   bookingTime: string;
   seatingPreference: string;
   notes: string | null;
+  /** One of config.booking.occasionOptions, or null. */
+  occasion: string | null;
   marketingConsent: boolean;
 }
 

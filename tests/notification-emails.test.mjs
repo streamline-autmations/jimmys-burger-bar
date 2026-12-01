@@ -60,6 +60,8 @@ test('booking requests, confirmations and cancellations preserve the local day a
   assert.match(render({ ...event, audience: 'staff' }).text, /Guest phone: 000/);
   assert.match(render({ kind: 'booking.confirmed', booking }).subject, /table is confirmed/);
   assert.match(render({ kind: 'booking.cancelled', booking }).subject, /Booking cancelled/);
+  assert.doesNotMatch(request.text, /Occasion/, 'no occasion, no row');
+  assert.match(render({ ...event, booking: { ...booking, occasion: 'Birthday' } }).text, /Occasion: Birthday/);
 });
 
 test('review requires eligibility and a usable opt-out link in both alternatives', () => {

@@ -12,12 +12,12 @@
   {
     "kind": "column_grant",
     "name": "bookings anon",
-    "fingerprint": "af26a4ea661a1dacea2427c546b0258d"
+    "fingerprint": "08184545d2cbfa88d66dde8648f2d123"
   },
   {
     "kind": "column_grant",
     "name": "bookings authenticated",
-    "fingerprint": "b707e6408507e53f6f5f3746a90f314b"
+    "fingerprint": "5729324e22ed3ab947e2fe47afe950d0"
   },
   {
     "kind": "column_grant",
@@ -272,7 +272,7 @@
   {
     "kind": "function",
     "name": "notify_booking_webhook()",
-    "fingerprint": "085ae719f76d07db3536999fb9b91267"
+    "fingerprint": "fc22c48803163b04826112350a352d9d"
   },
   {
     "kind": "function",
@@ -322,7 +322,7 @@
   {
     "kind": "function",
     "name": "sanitise_booking_insert()",
-    "fingerprint": "a19630051ee45f6dafc216847f7b225b"
+    "fingerprint": "525966a4e0c4edd3b9a66b01b245f437"
   },
   {
     "kind": "function",
@@ -807,7 +807,7 @@
   {
     "kind": "policy",
     "name": "bookings.public can insert bookings",
-    "fingerprint": "2602f7a561f072b920f07ec917d42b1c"
+    "fingerprint": "821519a092b4b0db060e1eb653e47ee1"
   },
   {
     "kind": "policy",
@@ -867,7 +867,7 @@
   {
     "kind": "table",
     "name": "bookings",
-    "fingerprint": "462c3c25042d73b4561ad10d4ba96d36"
+    "fingerprint": "fbfbdc2afbc6118bf0120c33b2db8632"
   },
   {
     "kind": "table",

@@ -199,6 +199,7 @@ export const supabaseAdapter: DataAdapter = {
             booking_time: booking.bookingTime,
             seating_preference: booking.seatingPreference,
             notes: booking.notes,
+            occasion: booking.occasion,
             marketing_consent: booking.marketingConsent,
           }),
         ),

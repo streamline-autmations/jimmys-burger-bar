@@ -12,6 +12,7 @@ const MyOrders = lazy(() => import('./pages/MyOrders').then((module) => ({ defau
 const Privacy = lazy(() => import('./pages/Privacy').then((module) => ({ default: module.Privacy })));
 const AdminApp = lazy(() => import('./pages/admin/AdminApp').then((module) => ({ default: module.AdminApp })));
 import { jumpToTop, useLenis } from './lib/useLenis';
+import { revealAnchor } from './lib/revealAnchor';
 import { EASE, STAMP_EASE } from './lib/motion';
 import { TextCursor } from './components/TextCursor';
 import { BrandIntro } from './components/BrandIntro';
@@ -87,14 +88,12 @@ const ScrollToTop = () => {
     // A link to the page already open (e.g. "Book a table" while at /visit#book)
     // changes only the location key; there is no curtain to wait for.
     if (samePage && !scrollToHash) return;
+    let cancel = () => {};
     const t = window.setTimeout(() => {
-      if (scrollToHash) {
-        document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      } else {
-        jumpToTop();
-      }
+      if (scrollToHash) cancel = revealAnchor(hash);
+      else jumpToTop();
     }, samePage ? 0 : 560);
-    return () => window.clearTimeout(t);
+    return () => { window.clearTimeout(t); cancel(); };
   }, [pathname, hash, key]);
   return null;
 };

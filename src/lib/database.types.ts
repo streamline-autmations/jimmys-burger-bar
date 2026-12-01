@@ -26,6 +26,7 @@ export type Database = {
           marketing_consent: boolean
           name: string
           notes: string | null
+          occasion: string | null
           phone: string
           seating_preference: string
           status: string
@@ -42,6 +43,7 @@ export type Database = {
           marketing_consent?: boolean
           name: string
           notes?: string | null
+          occasion?: string | null
           phone: string
           seating_preference?: string
           status?: string
@@ -58,6 +60,7 @@ export type Database = {
           marketing_consent?: boolean
           name?: string
           notes?: string | null
+          occasion?: string | null
           phone?: string
           seating_preference?: string
           status?: string

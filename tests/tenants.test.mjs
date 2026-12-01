@@ -62,6 +62,20 @@ for (const slug of registered) {
   });
 }
 
+test('booking occasions fit the database column and a bad list is refused', () => {
+  for (const slug of registered) {
+    const occasions = loadWithEnv('src/config.ts', { VITE_TENANT: slug }).config.booking.occasionOptions ?? [];
+    for (const option of occasions) assert.ok(option.trim() && option.length <= 60, `${slug}: "${option}" breaks bookings_occasion_length`);
+  }
+  assert.ok(loadWithEnv('src/config.ts', { VITE_TENANT: 'jimmys' }).config.booking.occasionOptions.includes('Corporate function'));
+  const { defineRestaurant } = load('src/core/config/define.ts');
+  const { config } = loadWithEnv('src/config.ts', { VITE_TENANT: 'jimmys' });
+  for (const occasionOptions of [['x'.repeat(61)], [' '], ['Birthday', 'Birthday']]) {
+    assert.throws(() => defineRestaurant({ ...config, booking: { ...config.booking, occasionOptions } }), /occasionOptions/);
+  }
+  assert.doesNotThrow(() => defineRestaurant({ ...config, booking: { ...config.booking, occasionOptions: undefined } }));
+});
+
 test('the new-restaurant template is valid but never launch-ready', () => {
   const { template } = load('src/tenants/_template/config.ts');
   assert.equal(template.slug, '__SLUG__');

@@ -135,7 +135,7 @@ export const Visit: React.FC = () => {
       </section>
       <WaveDivider fill="rgb(var(--color-paper))" />
 
-      <section id="book" className="scroll-mt-20 py-20 md:py-28 bg-paper">
+      <section id="book" tabIndex={-1} className="outline-none scroll-mt-20 py-20 md:py-28 bg-paper">
         <div className="max-w-7xl mx-auto px-4 md:px-8 grid grid-cols-1 lg:grid-cols-[0.72fr_1.28fr] gap-10 lg:gap-16 items-start">
           <motion.div {...fadeInUp} className="lg:sticky lg:top-28">
             <span className="font-script text-2xl text-primary">save your spot</span>

@@ -170,6 +170,8 @@ export interface DeliveryPreviewConfig {
 
 export interface BookingConfig {
   seatingOptions: string[];
+  /** Optional "Occasion" choices on the booking form. Unset or empty hides the field. Each at most 60 characters (database bound). */
+  occasionOptions?: string[];
   minGuests: number;
   maxGuests: number;
   /** How far ahead a table can be requested. */

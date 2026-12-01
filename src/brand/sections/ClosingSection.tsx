@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Clock, MapPin, MessageCircle, Phone } from 'lucide-react';
+import { ArrowRight, CalendarDays, Clock, MapPin, MessageCircle, Phone } from 'lucide-react';
 import { config } from '../../config';
 import { todayHoursLabel } from '../../core/tenant';
 import { RevealHeading } from '../../components/RevealHeading';
@@ -68,6 +68,14 @@ export const ClosingSection: React.FC<{ content: ClosingContent }> = ({ content 
                 <Phone size={16} aria-hidden="true" /> Call
               </a>
             </div>
+            {config.features.reservations && (
+              <Link
+                to="/visit#book"
+                className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-ink underline decoration-ink/35 decoration-1 underline-offset-[5px] hover:decoration-ink"
+              >
+                <CalendarDays size={16} aria-hidden="true" /> Book a table
+              </Link>
+            )}
           </div>
         </motion.div>
       </div>

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { CalendarDays, X } from 'lucide-react';
 import { config } from '../../config';
 import { copy } from '../../core/tenant';
 import { STAMP_EASE } from '../../lib/motion';
@@ -25,7 +26,18 @@ export const MenuIntro: React.FC<{ heading: string; caption?: string }> = ({ hea
         aria-label={heading}
         className={`bg-ink px-4 pt-5 md:mx-8 md:mt-4 md:rounded-3xl md:px-8 md:pt-7 lg:mx-auto lg:max-w-7xl ${promos.length ? 'pb-9 md:pb-11' : 'pb-5 md:pb-7'}`}
       >
-        <h1 className="font-display text-[2rem] font-extrabold leading-none text-paper md:text-5xl">{heading}</h1>
+        <div className="flex items-start justify-between gap-3">
+          <h1 className="font-display text-[2rem] font-extrabold leading-none text-paper md:text-5xl">{heading}</h1>
+          {/* The app's one way to a table. Outlined, so ordering stays the main action. */}
+          {config.features.reservations && (
+            <Link
+              to="/visit#book"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-paper/40 px-3.5 font-display text-sm font-bold text-paper transition-colors hover:bg-paper hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent active:scale-[0.97]"
+            >
+              <CalendarDays size={16} aria-hidden="true" /> Book a table
+            </Link>
+          )}
+        </div>
         <p className="mt-1 font-script text-[1.3rem] leading-tight text-accent md:text-3xl">
           {copy.brand.tagline.toLowerCase()}
         </p>

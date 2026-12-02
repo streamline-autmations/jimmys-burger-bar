@@ -35,9 +35,9 @@ const groups = [
     ['refund-recorded', 'Partial refund recorded', { kind: 'refund.recorded', order_no, amount: 50 }],
   ]],
   ['Table bookings', [
-    ['booking-requested', 'Request received', { kind: 'booking.requested', audience: 'guest', booking }],
-    ['staff-booking', 'New request for staff', { kind: 'booking.requested', audience: 'staff', booking }],
-    ['booking-confirmed', 'Table confirmed', { kind: 'booking.confirmed', booking }],
+    ['booking-requested', 'Request received', { kind: 'booking.requested', audience: 'guest', booking: { ...booking, table: 'T1' } }],
+    ['staff-booking', 'New request for staff', { kind: 'booking.requested', audience: 'staff', booking: { ...booking, table: 'T1' } }],
+    ['booking-confirmed', 'Table confirmed', { kind: 'booking.confirmed', booking: { ...booking, tables: ['T2'] } }],
     ['booking-cancelled', 'Booking cancelled', { kind: 'booking.cancelled', booking }],
   ]],
   ['After the visit', [

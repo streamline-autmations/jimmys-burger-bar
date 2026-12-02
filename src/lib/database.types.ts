@@ -28,8 +28,10 @@ export type Database = {
           notes: string | null
           occasion: string | null
           phone: string
+          requested_table: string | null
           seating_preference: string
           status: string
+          tables: string[]
           updated_at: string
         }
         Insert: {
@@ -45,8 +47,10 @@ export type Database = {
           notes?: string | null
           occasion?: string | null
           phone: string
+          requested_table?: string | null
           seating_preference?: string
           status?: string
+          tables?: string[]
           updated_at?: string
         }
         Update: {
@@ -62,8 +66,10 @@ export type Database = {
           notes?: string | null
           occasion?: string | null
           phone?: string
+          requested_table?: string | null
           seating_preference?: string
           status?: string
+          tables?: string[]
           updated_at?: string
         }
         Relationships: []
@@ -238,6 +244,7 @@ export type Database = {
     }
     Functions: {
       ordering_state: { Args: Record<PropertyKey, never>; Returns: Json }
+      locked_tables: { Args: { p_date: string; p_time: string; p_exclude?: string | null }; Returns: string[] }
       set_ordering_paused: { Args: { p_paused: boolean }; Returns: undefined }
       set_menu_item_available: { Args: { p_name: string; p_available: boolean }; Returns: undefined }
       begin_payment: {

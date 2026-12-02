@@ -12,12 +12,12 @@
   {
     "kind": "column_grant",
     "name": "bookings anon",
-    "fingerprint": "08184545d2cbfa88d66dde8648f2d123"
+    "fingerprint": "c6d21353471f2e76e5fe3499ecce1cd7"
   },
   {
     "kind": "column_grant",
     "name": "bookings authenticated",
-    "fingerprint": "5729324e22ed3ab947e2fe47afe950d0"
+    "fingerprint": "a1e03ef73b4ec9ff4235622d63f1745b"
   },
   {
     "kind": "column_grant",
@@ -206,6 +206,11 @@
   },
   {
     "kind": "function",
+    "name": "enforce_booking_tables()",
+    "fingerprint": "506bb2955bebe5675c6e0f5b7278cfd3"
+  },
+  {
+    "kind": "function",
     "name": "enforce_order_status_transition()",
     "fingerprint": "4d1db4ceb1b51c86b92124bec46255a2"
   },
@@ -251,6 +256,11 @@
   },
   {
     "kind": "function",
+    "name": "locked_tables(p_date date, p_time time without time zone, p_exclude uuid)",
+    "fingerprint": "b412cb7363f465ef2d59959733cd87ce"
+  },
+  {
+    "kind": "function",
     "name": "lookup_request(p_reference text, p_contact text)",
     "fingerprint": "54b345864a9c3e8f1c50634c9520e2d3"
   },
@@ -272,7 +282,7 @@
   {
     "kind": "function",
     "name": "notify_booking_webhook()",
-    "fingerprint": "fc22c48803163b04826112350a352d9d"
+    "fingerprint": "bba17a3c2562e58933386dbed78c35b5"
   },
   {
     "kind": "function",
@@ -302,7 +312,7 @@
   {
     "kind": "function",
     "name": "queue_notification_email()",
-    "fingerprint": "1118b553ea09ee4062360a92ec7ecd39"
+    "fingerprint": "e983bfb499e45e3cbca3e3266f69e225"
   },
   {
     "kind": "function",
@@ -466,6 +476,16 @@
   },
   {
     "kind": "function_exec",
+    "name": "enforce_booking_tables() anon",
+    "fingerprint": "68934a3e9455fa72420237eb05902327"
+  },
+  {
+    "kind": "function_exec",
+    "name": "enforce_booking_tables() authenticated",
+    "fingerprint": "68934a3e9455fa72420237eb05902327"
+  },
+  {
+    "kind": "function_exec",
     "name": "enforce_order_status_transition() anon",
     "fingerprint": "68934a3e9455fa72420237eb05902327"
   },
@@ -553,6 +573,16 @@
     "kind": "function_exec",
     "name": "is_trading_time(p_date date, p_time time without time zone) authenticated",
     "fingerprint": "68934a3e9455fa72420237eb05902327"
+  },
+  {
+    "kind": "function_exec",
+    "name": "locked_tables(p_date date, p_time time without time zone, p_exclude uuid) anon",
+    "fingerprint": "b326b5062b2f0e69046810717534cb09"
+  },
+  {
+    "kind": "function_exec",
+    "name": "locked_tables(p_date date, p_time time without time zone, p_exclude uuid) authenticated",
+    "fingerprint": "b326b5062b2f0e69046810717534cb09"
   },
   {
     "kind": "function_exec",
@@ -867,7 +897,7 @@
   {
     "kind": "table",
     "name": "bookings",
-    "fingerprint": "fbfbdc2afbc6118bf0120c33b2db8632"
+    "fingerprint": "3f9074ab4a5f9265244d41840a9a9833"
   },
   {
     "kind": "table",
@@ -1103,6 +1133,11 @@
     "kind": "trigger",
     "name": "bookings.bookings_enforce_status",
     "fingerprint": "09df0d54995772d1b78f1f3b07d0d2e6"
+  },
+  {
+    "kind": "trigger",
+    "name": "bookings.bookings_enforce_tables",
+    "fingerprint": "be18708f3fce956048939799ddcfdcb9"
   },
   {
     "kind": "trigger",

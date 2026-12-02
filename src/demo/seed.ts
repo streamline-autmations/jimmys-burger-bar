@@ -205,6 +205,7 @@ export function createSeed(now: Date = new Date()): DemoRecords {
   const booking = (
     id: number, status: Booking['status'], key: string, dayOffset: number, time: string,
     guestsCount: number, seating: string, notes: string | null, createdMinutes: number, occasion: string | null = null,
+    tables: string[] = [], requestedTable: string | null = null,
   ): Booking => {
     const who = guest(key);
     return {
@@ -219,6 +220,8 @@ export function createSeed(now: Date = new Date()): DemoRecords {
       seating_preference: seating,
       notes,
       occasion,
+      requested_table: requestedTable,
+      tables,
       status,
       marketing_consent: false,
       created_at: minutes(createdMinutes),
@@ -227,18 +230,18 @@ export function createSeed(now: Date = new Date()): DemoRecords {
   };
 
   const bookings: Booking[] = [
-    booking(1, 'pending', 'megan', 0, '18:30', 4, 'Inside', 'One high chair please.', -45, 'Birthday'),
-    booking(2, 'pending', 'aisha', 0, '19:00', 2, 'Outside', null, -20),
-    booking(3, 'confirmed', 'pieter', 0, '12:30', 6, 'No preference', null, -1440),
-    booking(4, 'confirmed', 'sipho', 0, '13:00', 2, 'Outside', null, -300),
-    booking(5, 'confirmed', 'lerato', 0, '19:30', 3, 'Inside', null, -600),
+    booking(1, 'pending', 'megan', 0, '18:30', 4, 'Inside', 'One high chair please.', -45, 'Birthday', [], 'T3'),
+    booking(2, 'pending', 'aisha', 0, '19:00', 2, 'Outside', null, -20, null, [], 'T11'),
+    booking(3, 'confirmed', 'pieter', 0, '12:30', 6, 'No preference', null, -1440, null, ['T9']),
+    booking(4, 'confirmed', 'sipho', 0, '13:00', 2, 'Outside', null, -300, null, ['T12']),
+    booking(5, 'confirmed', 'lerato', 0, '19:30', 3, 'Inside', null, -600, null, ['T1'], 'T1'),
     booking(6, 'cancelled', 'ravi', 0, '20:00', 2, 'No preference', null, -900),
     booking(7, 'pending', 'nomsa', 1, '18:00', 5, 'Outside', null, -90),
-    booking(8, 'confirmed', 'chantel', 2, '19:00', 4, 'Inside', null, -200),
+    booking(8, 'confirmed', 'chantel', 2, '19:00', 4, 'Inside', null, -200, null, ['T2']),
     booking(9, 'pending', 'kagiso', 2, '12:00', 3, 'No preference', null, -35),
-    booking(10, 'confirmed', 'johan', 3, '13:00', 8, 'Inside', 'Team lunch.', -2880, 'Corporate function'),
-    booking(11, 'confirmed', 'lerato', -2, '19:00', 2, 'Inside', null, -4320),
-    booking(12, 'confirmed', 'anri', -3, '18:30', 6, 'Outside', null, -5760),
+    booking(10, 'confirmed', 'johan', 3, '13:00', 8, 'Inside', 'Team lunch.', -2880, 'Corporate function', ['T2', 'T3']),
+    booking(11, 'confirmed', 'lerato', -2, '19:00', 2, 'Inside', null, -4320, null, ['T1']),
+    booking(12, 'confirmed', 'anri', -3, '18:30', 6, 'Outside', null, -5760, null, ['T10']),
   ];
 
   // Derived from the records, so a guest's history and counts always agree.

@@ -13,6 +13,8 @@ import { ErrorSummary } from '../components/forms/ErrorSummary';
 import { SubmissionNotice, UnconfirmedRequest } from '../components/forms/SubmissionNotice';
 import { useFormErrors } from '../lib/useFormErrors';
 import { useOnlineStatus } from '../lib/useOnlineStatus';
+import { FloorPlanPicker, type TableState } from '../components/forms/FloorPlanPicker';
+import type { FloorTable } from '../core/config/types';
 
 type BookingField = 'name' | 'phone' | 'email' | 'date' | 'time';
 
@@ -28,12 +30,18 @@ const FIELD_ORDER: BookingField[] = ['name', 'phone', 'email', 'date', 'time'];
 
 const ATTEMPT_KEY = storageKey('booking-attempt');
 
+const plan = config.booking.floorPlan;
+const largestTable = plan ? Math.max(...plan.tables.map((table) => table.seats)) : 0;
+const tableById = (id: string) => plan?.tables.find((table) => table.id === id);
+
 const emptyBooking = () => ({
   name: '', email: '', phone: '',
   guests: String(Math.min(2, config.booking.maxGuests)),
   date: '', time: '',
   seating: config.booking.seatingOptions[0],
   occasion: '',
+  /** A floor plan table id, or '' for no preference. */
+  table: '',
   notes: '',
 });
 
@@ -88,6 +96,52 @@ export const Booking: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
 
   const locked = submitting || failure?.kind === 'uncertain';
 
+  // Which tables a confirmed booking already holds at the chosen slot. Ids only.
+  const slot = `${booking.date} ${booking.time}`;
+  const slotReady = Boolean(plan && selectedHours && booking.time >= selectedHours.open && booking.time < selectedHours.close);
+  const [held, setHeld] = useState<{ slot: string; tables: string[] } | { slot: string; failed: true } | null>(null);
+  const [tableNotice, setTableNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (!slotReady) return;
+    let live = true;
+    // The time input fires on every keystroke; wait for it to settle.
+    const timer = setTimeout(() => {
+      db.lockedTables(booking.date, booking.time).then(
+        (tables) => { if (live) setHeld({ slot, tables }); },
+        () => { if (live) setHeld({ slot, failed: true }); },
+      );
+    }, 250);
+    return () => { live = false; clearTimeout(timer); };
+  }, [slotReady, slot]); // eslint-disable-line react-hooks/exhaustive-deps
+  const heldNow = slotReady && held?.slot === slot && 'tables' in held ? held.tables : [];
+  const checkingTables = slotReady && held?.slot !== slot;
+  const heldUnknown = slotReady && held?.slot === slot && 'failed' in held;
+
+  // A table that became taken for the new slot is dropped, and the guest is told why.
+  useEffect(() => {
+    if (booking.table && heldNow.includes(booking.table)) {
+      setBooking((current) => ({ ...current, table: '' }));
+      setTableNotice(`Table ${tableById(booking.table)?.number} is already booked at that time. Pick another, or leave it to ${config.venue.name}.`);
+    }
+  }, [heldNow.join(), booking.table]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const guestCount = Number(booking.guests);
+  const tableState = (table: FloorTable): TableState =>
+    table.id === booking.table ? 'selected' : heldNow.includes(table.id) ? 'booked' : table.seats < guestCount ? 'small' : 'free';
+  const tableLabel = (table: FloorTable, state: TableState) =>
+    `Table ${table.number}, ${table.area}, seats ${table.seats}${state === 'booked' ? ', already booked then' : state === 'small' ? `, too small for ${guestCount}` : ''}`;
+  const pickTable = (table: FloorTable) => {
+    setTableNotice(null);
+    update('table', booking.table === table.id ? '' : table.id);
+  };
+  const pickGuests = (value: string) => {
+    const chosen = tableById(booking.table);
+    setBooking((current) => ({ ...current, guests: value, table: chosen && chosen.seats < Number(value) ? '' : current.table }));
+    if (chosen && chosen.seats < Number(value)) setTableNotice(`Table ${chosen.number} seats ${chosen.seats}, so it was cleared. Pick a bigger one.`);
+    if (failure && failure.kind !== 'uncertain') setFailure(null);
+  };
+  const pickedTable = tableById(booking.table);
+
   const update = (key: keyof ReturnType<typeof emptyBooking>, value: string) => {
     setBooking((current) => ({ ...current, [key]: value }));
     if (failure && failure.kind !== 'uncertain') setFailure(null);
@@ -120,7 +174,7 @@ export const Booking: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
     sending.current = true;
     setSubmitting(true);
     // A fresh submit (even under the same reference after a refusal) shows what was just sent; a retry re-sends the same object.
-    if (sentPayload.current !== payload) sentDetails.current = booking;
+    if (sentPayload.current !== payload) sentDetails.current = { ...booking, seating: payload.seatingPreference };
     sentPayload.current = payload;
     writeSession(ATTEMPT_KEY, payload.id);
     // Only clear the checkpoint if it is still ours. A send that finishes after
@@ -157,12 +211,23 @@ export const Booking: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
     }
   };
 
-  const submit = (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (locked) return;
+    if (locked || sending.current) return;
     const now = Date.now();
     setClock(now);
     if (!form.attempt(validate(new Date(now)))) return;
+    // The debounced lookup may not have caught up with the last change of time,
+    // so a picked table is checked once more. A failed check sends anyway: it is only a request.
+    if (pickedTable) {
+      const stillFree = await db.lockedTables(booking.date, booking.time).then((tables) => !tables.includes(pickedTable.id), () => true);
+      if (!mounted.current) return;
+      if (!stillFree) {
+        setBooking((current) => ({ ...current, table: '' }));
+        setTableNotice(`Table ${pickedTable.number} is already booked at that time. Pick another, or leave it to ${config.venue.name}.`);
+        return;
+      }
+    }
     void send({
       id: attemptId.current,
       name: booking.name.trim(),
@@ -171,8 +236,10 @@ export const Booking: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
       guests: Number(booking.guests),
       bookingDate: booking.date,
       bookingTime: booking.time,
-      seatingPreference: booking.seating,
+      // A picked table says where they sit; the seating list is for guests who leave it open.
+      seatingPreference: pickedTable ? pickedTable.area : booking.seating,
       occasion: booking.occasion || null,
+      requestedTable: pickedTable ? pickedTable.id : null,
       notes: booking.notes.trim() || null,
       marketingConsent: false,
     });
@@ -194,6 +261,7 @@ export const Booking: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
     setPreviousReference(null);
     setConfirmed(null);
     setBooking(emptyBooking());
+    setTableNotice(null);
     form.reset();
   };
 
@@ -202,7 +270,12 @@ export const Booking: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
     setDownloadError(null);
     try {
       const { generateBookingConfirmation } = await import('../lib/generateBookingConfirmation');
-      await generateBookingConfirmation({ reference: confirmed.reference, ...confirmed.details });
+      const asked = tableById(confirmed.details.table);
+      await generateBookingConfirmation({
+        reference: confirmed.reference,
+        ...confirmed.details,
+        table: asked ? `Table ${asked.number} (${asked.area})` : undefined,
+      });
     } catch {
       setDownloadError('Could not generate the booking slip. Please try again.');
     }
@@ -226,7 +299,9 @@ export const Booking: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
           {copy.booking.confirmedHeading}
         </h2>
         <p className="text-ink/65 text-lg mt-5">
-          A table for {details.guests} on {details.date} at {details.time}, with {details.seating.toLowerCase()} seating preferred.{details.occasion && ` Occasion: ${details.occasion}.`}
+          A table for {details.guests} on {details.date} at {details.time}, {tableById(details.table)
+            ? `asking for table ${tableById(details.table)?.number} (${tableById(details.table)?.area.toLowerCase()})`
+            : `with ${details.seating.toLowerCase()} seating preferred`}.{details.occasion && ` Occasion: ${details.occasion}.`}
         </p>
         <p className="mt-4 text-sm text-ink/65">
           Reference <span className="block break-all font-display text-base font-bold text-primary">{reference}</span>
@@ -282,7 +357,7 @@ export const Booking: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <FormField label="Guests">
                 {(control) => (
-                  <select {...control} value={booking.guests} onChange={(e) => update('guests', e.target.value)} className="booking-input">
+                  <select {...control} value={booking.guests} onChange={(e) => pickGuests(e.target.value)} className="booking-input">
                     {guestOptions.map((count) => <option key={count} value={count}>{count}</option>)}
                   </select>
                 )}
@@ -300,14 +375,65 @@ export const Booking: React.FC<{ embedded?: boolean }> = ({ embedded = false }) 
                 {(control) => <input {...control} disabled={!booking.date || !selectedHours} type="time" min={selectedHours?.open} max={latestTime(selectedHours?.close)} value={booking.time} onChange={(e) => update('time', e.target.value)} onBlur={() => form.blur('time')} className="booking-input" />}
               </FormField>
             </div>
-            <div className={`grid grid-cols-1 gap-4 ${occasions.length ? 'sm:grid-cols-2' : ''}`}>
-              <FormField label="Preferred seating">
-                {(control) => (
-                  <select {...control} value={booking.seating} onChange={(e) => update('seating', e.target.value)} className="booking-input">
-                    {config.booking.seatingOptions.map((option) => <option key={option}>{option}</option>)}
-                  </select>
+            {plan && (
+              <fieldset className="space-y-3">
+                <legend className="font-display text-sm font-bold text-ink">
+                  Pick a table<span className="font-body font-normal text-ink/60"> (optional)</span>
+                </legend>
+                {guestCount > largestTable ? (
+                  <p className="rounded-xl bg-accent/15 px-4 py-3 text-sm font-medium text-ink ring-1 ring-accent/50">
+                    Our biggest table seats {largestTable}, so {config.venue.name} will set up a table for your group of {guestCount} when they confirm.
+                  </p>
+                ) : (
+                  <>
+                    <p className="text-xs font-medium text-ink/75">
+                      Tap a table to ask for it. {config.venue.name} confirms it with your booking.
+                    </p>
+                    <div className="-mx-6 border-y border-ink/10 bg-paper px-1 py-2 md:-mx-8 md:px-6 md:py-4">
+                      <FloorPlanPicker
+                        plan={plan}
+                        title={`Floor plan of ${config.venue.name}`}
+                        stateOf={tableState}
+                        labelOf={tableLabel}
+                        onPick={pickTable}
+                      />
+                    </div>
+                    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-medium text-ink/80" aria-label="Key">
+                      <li className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-3 rounded-full border-2 border-primary bg-surface" />Free</li>
+                      <li className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-3 rounded-full border-2 border-primary bg-accent" />Your pick</li>
+                      <li className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-3 rounded-full border-2 border-dashed border-ink/40 bg-ink/[0.06]" />Booked then</li>
+                      <li className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-3 rounded-full border-2 border-ink/25 bg-surface opacity-60" />Too small</li>
+                    </ul>
+                    <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl bg-paper px-4 py-2 ring-1 ring-ink/10">
+                      <p role="status" className="min-w-0 flex-1 text-sm font-semibold text-ink">
+                        {tableNotice
+                          ?? (pickedTable
+                            ? `Table ${pickedTable.number}, ${pickedTable.area.toLowerCase()}, seats ${pickedTable.seats}.`
+                            : 'No table picked.')}
+                        {!tableNotice && checkingTables && <span className="block font-medium text-ink/75">Checking which tables are free…</span>}
+                        {!tableNotice && heldUnknown && <span className="block font-medium text-ink/75">We could not check which tables are taken. You can still ask.</span>}
+                        {!tableNotice && !slotReady && <span className="block font-medium text-ink/75">Pick a date and time to see which tables are taken.</span>}
+                      </p>
+                      {pickedTable && (
+                        <button type="button" onClick={() => { setTableNotice(null); update('table', ''); }} className="min-h-11 shrink-0 font-display text-sm font-bold text-primary hover:underline">
+                          No preference
+                        </button>
+                      )}
+                    </div>
+                  </>
                 )}
-              </FormField>
+              </fieldset>
+            )}
+            <div className={`grid grid-cols-1 gap-4 ${occasions.length && !pickedTable ? 'sm:grid-cols-2' : ''}`}>
+              {!pickedTable && (
+                <FormField label="Preferred seating">
+                  {(control) => (
+                    <select {...control} value={booking.seating} onChange={(e) => update('seating', e.target.value)} className="booking-input">
+                      {config.booking.seatingOptions.map((option) => <option key={option}>{option}</option>)}
+                    </select>
+                  )}
+                </FormField>
+              )}
               {occasions.length > 0 && (
                 <FormField label="Occasion" required={false}>
                   {(control) => (

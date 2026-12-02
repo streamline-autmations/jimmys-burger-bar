@@ -66,6 +66,16 @@ export function defineRestaurant(config: RestaurantConfig): RestaurantConfig {
   if (!(config.booking?.minGuests >= 1 && config.booking.maxGuests >= config.booking.minGuests)) {
     problems.push('booking.minGuests must be at least 1 and no more than booking.maxGuests');
   }
+  const plan = config.booking?.floorPlan;
+  if (plan) {
+    const ids = plan.tables.map((table) => table.id);
+    if (!ids.length || new Set(ids).size !== ids.length || ids.some((id) => !id.trim() || id.length > 20)) {
+      problems.push('booking.floorPlan.tables need unique ids of at most 20 characters');
+    }
+    if (plan.tables.some((table) => !Number.isInteger(table.seats) || table.seats < 1)) problems.push('booking.floorPlan table seats must be whole numbers, 1 or more');
+    // The database only compares bookings a day either side (20261202120000).
+    if (!Number.isInteger(plan.holdMinutes) || plan.holdMinutes < 1 || plan.holdMinutes > 1440) problems.push('booking.floorPlan.holdMinutes must be a whole number from 1 to 1440');
+  }
 
   // Every trading day needs both ends of its window, or it silently reads as closed.
   for (const row of config.venue?.hours ?? []) {

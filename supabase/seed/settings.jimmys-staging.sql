@@ -8,6 +8,7 @@ values
   ('timezone', 'Africa/Johannesburg', 'IANA zone for restaurant-local rules such as breakfast cut-off'),
   ('phone.country_code', '27', 'Country code used to match local and international forms of one phone number'),
   ('trading_hours', '{"weekly":{"0":null,"1":["09:00","20:00"],"2":["09:00","20:00"],"3":["09:00","21:00"],"4":["09:00","21:00"],"5":["09:00","24:00"],"6":["09:00","24:00"]},"exceptions":{}}', 'Opening hours from venue.hours and venue.closures; orders and bookings outside them are refused'),
+  ('booking.floor', '{"hold_minutes":120,"tables":{"T1":4,"T2":5,"T3":5,"T4":5,"T5":4,"T6":4,"T7":4,"T8":4,"T9":6,"T10":6,"T11":4,"T12":4,"T13":4,"T14":4}}', 'Table picker: bookable table ids, their seats and how long a confirmed booking holds them'),
   ('push.url', 'https://cagcpwlzqpolojpgewtw.supabase.co/functions/v1/kitchen-push', 'kitchen-push Edge Function: lock-screen alerts for paid orders'),
   ('webhook.status', 'https://dockerfile-1n82.onrender.com/webhook/jimmys-stage-email-status-47a53966-598c-43f8-8438-b7aad4e10024', 'Single-use tickets for guest email updates'),
   ('email.review_optout_url', 'https://dockerfile-1n82.onrender.com/webhook/jimmys-stage-email-stop-6b52848a-9577-4136-ad31-0b861fa5c160', 'Review email preferences confirmation page'),

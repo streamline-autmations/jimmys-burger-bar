@@ -426,6 +426,15 @@ policy lets only `is_staff()` join. A logged-out join is refused ("Unauthorized"
 adapter shares ONE channel per page because realtime-js returns the same channel for a
 repeated topic. Both kitchen migrations are applied to staging only.
 
+## Table picker (branch restaurant-direct/table-picker, 2026-12-02)
+
+Floor plan, rules and release order: `docs/restaurant-direct/FLOOR-PLAN.md`. The plan is drawn
+from `booking.floorPlan` in the tenant config; only ids, seats and hold time reach the database
+(`booking.floor` setting via `npm run tenant:sql`). A guest's `requested_table` is only a request;
+only CONFIRMED bookings hold their `tables`, enforced by `enforce_booking_tables` (migration
+`20261202120000`). The public RPC `locked_tables` returns table ids, never guest details. The demo
+adapter mirrors every rule. Migration UNAPPLIED on production as of 2026-12-02.
+
 ## Menu prices are enforced by the database (2026-09-14)
 
 `create_order` prices every order from `public.menu_items`, not from the browser. It refuses

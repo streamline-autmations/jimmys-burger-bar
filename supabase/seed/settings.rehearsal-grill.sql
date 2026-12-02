@@ -16,7 +16,7 @@ on conflict (key) do update set
   updated_at = now();
 
 -- Switched off: without a setting the notification is skipped and logged, never an error.
-delete from public.app_settings where key in ('webhook.order', 'webhook.booking', 'webhook.review', 'payments.provider', 'payments.mode', 'payments.restaurant', 'payments.site_url');
+delete from public.app_settings where key in ('webhook.order', 'webhook.booking', 'webhook.review', 'booking.floor', 'payments.provider', 'payments.mode', 'payments.restaurant', 'payments.site_url');
 
 -- One review job per project, whatever it was named before.
 select cron.unschedule(jobid) from cron.job where command ~* 'send_review_requests';

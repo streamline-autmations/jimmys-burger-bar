@@ -10,7 +10,7 @@ import type {
   Booking, BookingStatus, CustomerHistory, DashboardSnapshot, DataAdapter, ListOptions,
   LookupResult, NewBooking, NewOrder, OrderStatus,
 } from '../core/data/types';
-import { ConflictError } from '../core/data/errors';
+import { ConflictError, TableTakenError } from '../core/data/errors';
 import { SubmissionError } from '../core/data/submission';
 import { config } from './config';
 import { copy, deliveryRun, restaurantDate, restaurantDayBounds } from '../core/tenant';
@@ -86,6 +86,30 @@ function upsertCustomer(records: ReturnType<typeof readRecords>, name: string, e
   const id = crypto.randomUUID();
   records.customers.push({ id, name, email, phone, created_at: at, last_interaction_at: at, interaction_count: 1, marketing_consent: false });
   return id;
+}
+
+const minutesOf = (date: string, time: string) => Date.parse(`${date}T${time.slice(0, 5)}:00Z`) / 60000;
+
+/** The database's locked_tables: tables a confirmed booking holds within the hold time of that slot. */
+function heldTables(rows: Booking[], date: string, time: string, exclude?: string): string[] {
+  const hold = config.booking.floorPlan?.holdMinutes ?? 120;
+  const start = minutesOf(date, time);
+  const held = new Set<string>();
+  for (const row of rows) {
+    if (row.status !== 'confirmed' || row.id === exclude) continue;
+    const other = minutesOf(row.booking_date, row.booking_time);
+    if (other < start + hold && start < other + hold) for (const table of row.tables ?? []) held.add(table);
+  }
+  return [...held].sort();
+}
+
+/** The database's enforce_booking_tables, for a write that would make `tables` held by `row`. */
+function checkTables(rows: Booking[], row: Booking, tables: string[]): void {
+  const known = new Set(config.booking.floorPlan?.tables.map((table) => table.id) ?? []);
+  if (tables.some((table) => !known.has(table)) || new Set(tables).size !== tables.length) throw new ConflictError();
+  const held = heldTables(rows, row.booking_date, row.booking_time, row.id);
+  const clash = tables.filter((table) => held.includes(table));
+  if (clash.length) throw new TableTakenError(clash.join(', '));
 }
 
 /** Compare-and-set, checked inside the write so a stale tab cannot also succeed. */
@@ -185,6 +209,8 @@ export const adapter: DataAdapter = {
   async createBooking(booking: NewBooking) {
     await settle(300);
     if (!withinTradingHours(booking.bookingDate, booking.bookingTime.slice(0, 5))) throw new SubmissionError('rejected');
+    const asked = booking.requestedTable && config.booking.floorPlan?.tables.find((table) => table.id === booking.requestedTable);
+    if (booking.requestedTable && (!asked || booking.guests > asked.seats)) throw new SubmissionError('rejected');
     const contact = fictionalContact(booking.email, booking.phone);
     const now = new Date().toISOString();
     updateRecords((next) => {
@@ -202,6 +228,8 @@ export const adapter: DataAdapter = {
         seating_preference: booking.seatingPreference,
         notes: booking.notes,
         occasion: booking.occasion,
+        requested_table: booking.requestedTable,
+        tables: [],
         status: 'pending',
         marketing_consent: false,
         created_at: now,
@@ -332,9 +360,35 @@ export const adapter: DataAdapter = {
     advance('orders', id, from, to, eta === undefined ? {} : { eta });
   },
 
-  async advanceBookingStatus(id, from, to) {
+  async advanceBookingStatus(id, from, to, tables) {
     await settle();
-    advance('bookings', id, from, to);
+    // Checked and written in one update, as the database's trigger does.
+    updateRecords((next) => {
+      const row = next.bookings.find((item) => item.id === id);
+      if (!row || row.status !== from || !nextStatuses(from).includes(to)) throw new ConflictError();
+      const holding = tables ?? row.tables ?? [];
+      if (to === 'confirmed' && holding.length) checkTables(next.bookings, row, holding);
+      Object.assign(row, tables ? { tables } : {}, { status: to, updated_at: new Date().toISOString() });
+      return true;
+    });
+  },
+
+  async assignBookingTables(id, from, tables) {
+    await settle();
+    updateRecords((next) => {
+      const row = next.bookings.find((item) => item.id === id);
+      if (!row || row.status === 'cancelled' || (row.tables ?? []).join() !== from.join()) throw new ConflictError();
+      if (row.status === 'confirmed') checkTables(next.bookings, row, tables);
+      else checkTables([], row, tables);
+      row.tables = tables;
+      row.updated_at = new Date().toISOString();
+      return true;
+    });
+  },
+
+  async lockedTables(date, time, excludeBookingId) {
+    await settle();
+    return heldTables(readRecords().bookings, date, time, excludeBookingId);
   },
 
   // Guest order alerts, simulated: the demo shows the alert on screen

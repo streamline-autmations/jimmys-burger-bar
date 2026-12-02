@@ -1,6 +1,8 @@
-import type { RestaurantConfig } from '../config/types';
+import type { FloorTable, RestaurantConfig } from '../config/types';
 
-export type EmailBrand = Pick<RestaurantConfig, 'venue' | 'theme' | 'assets' | 'timezone' | 'locale' | 'currency'>;
+export type EmailBrand = Pick<RestaurantConfig, 'venue' | 'theme' | 'assets' | 'timezone' | 'locale' | 'currency'> & {
+  booking?: { floorPlan?: { tables: Pick<FloorTable, 'id' | 'number' | 'area'>[] } };
+};
 export type EmailRow = [label: string, value: string];
 
 export interface EmailCopy {

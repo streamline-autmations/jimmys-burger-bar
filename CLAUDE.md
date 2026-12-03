@@ -433,7 +433,8 @@ from `booking.floorPlan` in the tenant config; only ids, seats and hold time rea
 (`booking.floor` setting via `npm run tenant:sql`). A guest's `requested_table` is only a request;
 only CONFIRMED bookings hold their `tables`, enforced by `enforce_booking_tables` (migration
 `20261202120000`). The public RPC `locked_tables` returns table ids, never guest details. The demo
-adapter mirrors every rule. Migration UNAPPLIED on production as of 2026-12-02.
+adapter mirrors every rule. **Live 2026-12-03:** migration and `booking.floor` setting applied to
+production, `verify.sql` all ok, PR #21 merged and deployed.
 
 ## Menu prices are enforced by the database (2026-09-14)
 
@@ -472,8 +473,8 @@ yet asked.
 It is a trigger rather than a change to `create_order` on purpose: the unapplied hardening
 migration also redefines `create_order`. **Live status (2026-09-29):** the migration IS applied
 to Jimmy's project, so the review fix is live. The regenerated `supabase/seed/settings.jimmys.sql`
-is NOT applied yet, so there is no `trading_hours` setting and the hours check allows
-everything. To switch it on: apply that settings file, then run `supabase/verify.sql` (check 26).
+has since been applied: `trading_hours` is set on production (verify.sql check 26 ok, 2026-12-03),
+so the hours check is live.
 The same file also adds `phone.country_code` ("27", already the fallback) and renames the review
 cron job `jimmys-review-requests` to `restaurant-direct-review-requests` on the same schedule.
 

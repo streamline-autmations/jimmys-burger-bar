@@ -7,10 +7,10 @@
 > - Edge Functions `paystack` and `kitchen-push` are deployed (version 3 each).
 > - Book a table entry points and the occasion drop-down are merged (PR #20).
 > - Jimmy's floor layout and booking rules are confirmed (`FLOOR-PLAN.md`). The table picker is
->   built on branch `restaurant-direct/table-picker`; its migration `20261202120000_booking_tables.sql`
->   is not applied yet.
+>   live (2026-12-03): migration `20261202120000_booking_tables.sql` and the `booking.floor` setting
+>   are applied, `verify.sql` passed every check, and PR #21 is merged and deployed.
 >
-> Not re-checked: `supabase/verify.sql` output, Paystack approval, secrets, devices and staff.
+> Not re-checked: Paystack approval, secrets, devices and staff.
 
 As of 2026-11-29, real Paystack orders are blocked. Paystack has yet to approve the account, only test credentials exist, and the code rejects live credentials. The table lists outstanding work in priority order. Paystack approval and restaurant sign-off can run alongside preparation for the test rollout.
 

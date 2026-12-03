@@ -7,10 +7,12 @@ import { load } from './lib/load-ts.mjs';
 
 export async function notificationCode(siteUrl) {
   const { jimmys } = load('src/tenants/jimmys/config.ts');
-  const { theme, assets, venue, timezone, locale, currency } = jimmys;
+  const { theme, assets, venue, timezone, locale, currency, booking } = jimmys;
   const brand = { theme, assets: { logo: assets.logo }, venue: Object.fromEntries(
     ['name','nameSuffix','locality','address','phone','whatsapp','googleReviews','timeLabel'].map(k => [k, venue[k]])),
-    timezone, locale, currency };
+    timezone, locale, currency, booking: { floorPlan: {
+      tables: booking.floorPlan?.tables.map(({ id, number, area }) => ({ id, number, area })) ?? [],
+    } } };
   const result = await build({ configFile: false, logLevel: 'silent',
     build: { write: false, minify: false, lib: { entry: 'src/core/notifications/emails.ts', name: 'Emails', formats: ['iife'] } } });
   const js = result[0].output[0].code;

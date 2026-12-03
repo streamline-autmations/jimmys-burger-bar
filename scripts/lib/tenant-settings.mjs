@@ -139,6 +139,11 @@ export function settingsSql(infra, config) {
     ['webhook.review', infra.webhooks.review, 'n8n webhook for review request emails'],
     ['trading_hours', hours.json, 'Opening hours from venue.hours and venue.closures; orders and bookings outside them are refused'],
   ];
+  const plan = config.booking?.floorPlan;
+  rows.push(['booking.floor', plan ? JSON.stringify({
+    hold_minutes: plan.holdMinutes,
+    tables: Object.fromEntries(plan.tables.map(({ id, seats }) => [id, seats])),
+  }) : null, 'Table picker: bookable table ids, their seats and how long a confirmed booking holds them']);
   if ('pushUrl' in infra) rows.push(['push.url', infra.pushUrl, 'kitchen-push Edge Function: lock-screen alerts for paid orders']);
   if ('status' in infra.webhooks) rows.push(['webhook.status', infra.webhooks.status, 'Single-use tickets for guest email updates']);
   if ('optOutUrl' in infra.reviewRequests) rows.push(['email.review_optout_url', infra.reviewRequests.optOutUrl, 'Review email preferences confirmation page']);

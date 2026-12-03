@@ -64,6 +64,26 @@ test('booking requests, confirmations and cancellations preserve the local day a
   assert.match(render({ ...event, booking: { ...booking, occasion: 'Birthday' } }).text, /Occasion: Birthday/);
 });
 
+test('booking emails distinguish the requested table from confirmed assignments', () => {
+  const booking = { name: 'Test Guest', phone: '000', email: 'test@example.invalid', guests: 4, date: '2026-11-21', time: '18:30' };
+  const tableRow = /^Table(?:s| requested)?:/m;
+  for (const audience of ['guest', 'staff']) {
+    const request = { kind: 'booking.requested', audience };
+    const mail = render({ ...request, booking: { ...booking, table: 'T7' } });
+    assert.match(mail.text, /^Table requested: Table 7 \(Stoep\)$/m);
+    assert.match(mail.html, />Table 7 \(Stoep\)<\/td>/);
+    assert.doesNotMatch(render({ ...request, booking: { ...booking, table: null, tables: ['T7'] } }).text, tableRow);
+  }
+  const confirm = tables => render({ kind: 'booking.confirmed', booking: { ...booking, table: 'T7', tables } });
+  assert.match(confirm(['T1']).text, /^Table: Table 1 \(Inside\)$/m);
+  const multiple = confirm(['T1', 'T8', 'retired-id']);
+  assert.match(multiple.text, /^Tables: Table 1 \(Inside\), Table 8 \(Stoep\), retired-id$/m);
+  assert.doesNotMatch(multiple.text, /Table requested/);
+  assert.doesNotMatch(confirm([]).text, tableRow);
+  assert.doesNotMatch(confirm(undefined).text, tableRow);
+  assert.doesNotMatch(render({ kind: 'booking.cancelled', booking: { ...booking, table: 'T7', tables: ['T1'] } }).text, tableRow);
+});
+
 test('review requires eligibility and a usable opt-out link in both alternatives', () => {
   const event = { kind: 'review.requested', eligible: true, optOutUrl: 'https://stage.example.invalid/stop?token=example' };
   const mail = render(event);

@@ -9,7 +9,13 @@ import type {
   LookupResult, NewBooking, NewOrder, OrderingState, OrderWithItems,
 } from './types';
 
-import { ConflictError } from './errors';
+import { ConflictError, TableTakenError } from './errors';
+
+/** enforce_booking_tables refuses a clash as "table already booked: T5, T6". */
+function throwIfTableTaken(error: { message?: string } | null) {
+  const clash = error?.message?.match(/table already booked: (.+)/);
+  if (clash) throw new TableTakenError(clash[1]);
+}
 
 // One private channel per page, shared by every staff list on it. realtime-js
 // hands back the same channel object for a repeated topic, so each list cannot
@@ -200,6 +206,7 @@ export const supabaseAdapter: DataAdapter = {
             seating_preference: booking.seatingPreference,
             notes: booking.notes,
             occasion: booking.occasion,
+            requested_table: booking.requestedTable,
             marketing_consent: booking.marketingConsent,
           }),
         ),
@@ -374,13 +381,34 @@ export const supabaseAdapter: DataAdapter = {
     if (data?.length !== 1) throw new ConflictError();
   },
 
-  async advanceBookingStatus(id, from, to) {
+  async advanceBookingStatus(id, from, to, tables) {
     const { data, error } = await withTimeout(
       Promise.resolve(
-        supabase.from('bookings').update({ status: to })
+        supabase.from('bookings').update(tables ? { status: to, tables } : { status: to })
           .eq('id', id).eq('status', from).select('id'),
       ),
     );
+    throwIfTableTaken(error);
     if (error || data?.length !== 1) throw new ConflictError();
+  },
+
+  async assignBookingTables(id, from, tables) {
+    const { data, error } = await withTimeout(
+      Promise.resolve(
+        supabase.from('bookings').update({ tables })
+          .eq('id', id).neq('status', 'cancelled')// Exact array match, as stored; ids are validated as plain text.
+          .filter('tables', 'eq', `{${from.join(',')}}`).select('id'),
+      ),
+    );
+    throwIfTableTaken(error);
+    if (error || data?.length !== 1) throw new ConflictError();
+  },
+
+  async lockedTables(date, time, excludeBookingId) {
+    const { data, error } = await withTimeout(
+      Promise.resolve(supabase.rpc('locked_tables', { p_date: date, p_time: time, p_exclude: excludeBookingId ?? null })),
+    );
+    if (error) throw error;
+    return data ?? [];
   },
 };

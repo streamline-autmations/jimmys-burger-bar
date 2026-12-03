@@ -223,6 +223,40 @@ export const jimmys = defineRestaurant({
     minGuests: 1,
     maxGuests: 12,
     maxDaysAhead: 90,
+    // Confirmed by Christiaan 2026-12-01/02: docs/restaurant-direct/FLOOR-PLAN.md. Positions are
+    // pixels of the draft drawing (Images/floor-plan/floor-plan-draft.png), which is never shown.
+    // Small rounds are drawn at r 34 (draft r 22) so their numbers stay legible on a phone.
+    floorPlan: {
+      viewBox: [140, 30, 1025, 1010],
+      holdMinutes: 120,
+      outline: [[155, 42], [1030, 42], [1030, 590], [1150, 590], [1150, 1025], [155, 1025]],
+      rooms: [
+        { name: "Storeroom", kind: "service", points: [[177, 62], [357, 62], [357, 265], [177, 265]], labelAt: [267, 168] },
+        { name: "Bathroom", kind: "service", points: [[372, 62], [525, 62], [525, 265], [372, 265]], labelAt: [448, 168] },
+        { name: "Bar", kind: "service", points: [[535, 62], [778, 62], [778, 265], [535, 265]], labelAt: [656, 168] },
+        { name: "Kitchen", kind: "service", points: [[790, 62], [1010, 62], [1010, 265], [790, 265]], labelAt: [900, 168] },
+        { name: "Inside", kind: "seating", points: [[177, 270], [1010, 270], [1010, 573], [177, 573]], labelAt: [640, 380] },
+        { name: "Stoep", kind: "seating", points: [[177, 592], [750, 592], [750, 828], [177, 828]], labelAt: [520, 708] },
+        { name: "Outside", kind: "seating", points: [[762, 592], [1130, 592], [1130, 1005], [177, 1005], [177, 842], [762, 842]], labelAt: [846, 833] },
+      ],
+      stools: [[600, 297], [650, 297], [707, 297]],
+      tables: [
+        { id: "T1", number: "1", area: "Inside", seats: 4, at: [341, 432], shape: { round: 65 } },
+        { id: "T2", number: "2", area: "Inside", seats: 5, at: [563, 484], shape: { width: 120, height: 60, couch: "bottom" } },
+        { id: "T3", number: "3", area: "Inside", seats: 5, at: [858, 436], shape: { width: 80, height: 130, couch: "right" } },
+        { id: "T4", number: "4", area: "Stoep", seats: 5, at: [304, 704], shape: { width: 75, height: 125, couch: "left" } },
+        { id: "T5", number: "5", area: "Stoep", seats: 4, at: [457, 640], shape: { round: 34 } },
+        { id: "T6", number: "6", area: "Stoep", seats: 4, at: [597, 640], shape: { round: 34 } },
+        { id: "T7", number: "7", area: "Stoep", seats: 4, at: [437, 773], shape: { round: 34 } },
+        { id: "T8", number: "8", area: "Stoep", seats: 4, at: [597, 773], shape: { round: 34 } },
+        { id: "T9", number: "9", area: "Outside", seats: 6, at: [880, 686], shape: { round: 55 } },
+        { id: "T10", number: "10", area: "Outside", seats: 6, at: [1012, 853], shape: { round: 58 } },
+        { id: "T11", number: "11", area: "Outside", seats: 4, at: [265, 900], shape: { round: 34 } },
+        { id: "T12", number: "12", area: "Outside", seats: 4, at: [395, 935], shape: { round: 34 } },
+        { id: "T13", number: "13", area: "Outside", seats: 4, at: [530, 895], shape: { round: 34 } },
+        { id: "T14", number: "14", area: "Outside", seats: 4, at: [665, 935], shape: { round: 34 } },
+      ],
+    },
   },
 
   ordering: {

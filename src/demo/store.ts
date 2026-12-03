@@ -32,7 +32,14 @@ export function readRecords(): Stored {
   if (store) {
     try {
       const parsed = JSON.parse(store.getItem(KEY) ?? 'null') as Stored | null;
-      if (parsed && parsed.seededFor === restaurantDate()) return parsed;
+      if (parsed && parsed.seededFor === restaurantDate()) {
+        // Records saved before the table picker have neither field.
+        for (const row of parsed.bookings) {
+          row.tables ??= [];
+          row.requested_table ??= null;
+        }
+        return parsed;
+      }
     } catch { /* corrupt or blocked: fall through to a fresh seed */ }
   } else if (memory && memory.seededFor === restaurantDate()) {
     return memory;

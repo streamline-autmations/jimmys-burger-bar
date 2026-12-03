@@ -377,7 +377,7 @@ test('tenant infrastructure files are validated before any SQL is written', () =
   const config = { slug: 'newplace', timezone: 'Africa/Johannesburg', venue: { hours: [{ days: [1, 2, 3, 4, 5], label: 'Weekdays', open: '09:00', close: '17:00' }] } };
   const good = { slug: 'newplace', supabaseProjectRef: 'abcdefghijklmnopqrst', phoneCountryCode: '27', webhooks: { order: 'https://n8n.example.com/a', booking: null, review: null }, reviewRequests: { localTime: null } };
   assert.deepEqual(validateTenant(good, config), []);
-  assert.match(settingsSql(good, config), /delete from public\.app_settings where key in \('webhook\.booking', 'webhook\.review'\)/);
+  assert.match(settingsSql(good, config), /delete from public\.app_settings where key in \('webhook\.booking', 'webhook\.review', 'booking\.floor'\)/);
   assert.match(settingsSql(good, config), /Review requests are switched off/);
   const bad = { ...good, phoneCountryCode: '+27', webhooks: { order: 'http://PLACEHOLDER', booking: null, review: null }, reviewRequests: { localTime: '20:00' } };
   assert.equal(validateTenant(bad, config).length, 3);
@@ -439,6 +439,117 @@ test('the public can name an occasion, bounded, and it reaches the booking webho
   // The column check holds even for the owner, whom the sanitiser trusts.
   await assert.rejects(asRole(db, 'postgres', () => db.query(`insert into public.bookings (name, email, phone, guests, booking_date, booking_time, occasion)
     values ('Owner Example', 'owner@example.com', '082 300 0013', 2, '${openDay(3)}', '19:00', $1)`, ['x'.repeat(61)])), /bookings_occasion_length/);
+});
+
+// ---------------------------------------------------------------------------
+// Table picker: a guest's pick is a request; confirmed bookings hold tables for 2 hours.
+// ---------------------------------------------------------------------------
+
+test('a guest may ask for a table that seats the party, and never assigns one', async () => {
+  const day = openDay(4);
+  await asRole(db, 'anon', async () => {
+    const ref = crypto.randomUUID();
+    await db.query(`insert into public.bookings (id, name, email, phone, guests, booking_date, booking_time, requested_table)
+      values ($1, 'Table Example', 'table1@example.com', '082 400 0001', 4, $2, '19:00', 'T5')`, [ref, day]);
+    for (const [guests, table, why] of [[5, 'T5', 'T5 seats 4'], [2, 'T99', 'not on the plan']]) {
+      await db.exec('savepoint probe');
+      await assert.rejects(db.query(`insert into public.bookings (name, email, phone, guests, booking_date, booking_time, requested_table)
+        values ('Refused Example', 'table2@example.com', '082 400 0002', $1, $2, '19:00', $3)`, [guests, day, table]), /invalid table request/, why);
+      await db.exec('rollback to savepoint probe');
+    }
+    await db.exec('savepoint probe');
+    await assert.rejects(db.query(`insert into public.bookings (name, email, phone, guests, booking_date, booking_time, tables)
+      values ('Forge Example', 'table3@example.com', '082 400 0003', 2, $1, '19:00', '{T6}')`, [day]), /permission denied/, 'anon cannot send tables');
+    await db.exec('rollback to savepoint probe');
+    await db.exec('reset role');
+    assert.deepEqual(await one(`select requested_table, tables, status from public.bookings where id = $1`, [ref]), { requested_table: 'T5', tables: [], status: 'pending' });
+    const webhook = await one(`select q.body from public.notification_log l join net.http_request_queue q on q.id = l.request_id where l.reference = $1`, [ref]);
+    assert.equal(webhook.body.table, 'T5');
+  });
+});
+
+test('booking status emails carry the assigned tables and occasion', async () => {
+  await asRole(db, 'postgres', async () => {
+    const { id } = await one(`insert into public.bookings (name, email, phone, guests, booking_date, booking_time, requested_table, occasion)
+      values ('Email Example', 'tablemail@example.com', '082 400 0004', 4, $1, '18:00', 'T7', 'Birthday') returning id`, [openDay(4)]);
+    await db.query(`update public.bookings set status = 'confirmed', tables = '{T5,T6}' where id = $1`, [id]);
+    await db.query(`update public.bookings set status = 'cancelled' where id = $1`, [id]);
+    for (const kind of ['booking.confirmed', 'booking.cancelled']) {
+      const { event } = await one(`select event from public.notification_email_queue where subject_id = $1 and event_key = $2`, [id, kind]);
+      assert.equal(event.kind, kind);
+      assert.deepEqual(event.booking.tables, ['T5', 'T6']);
+      assert.equal(event.booking.occasion, 'Birthday');
+    }
+  });
+});
+
+test('confirmed bookings lock their tables for two hours, and only staff assign them', async () => {
+  const day = nextWeekday(5); // Friday: open until midnight, so a 20:00 booking is valid
+  const ids = [];
+  await db.exec('begin');
+  try {
+    for (const [n, time] of [[1, '18:00'], [2, '19:30'], [3, '20:00'], [4, '18:30']]) {
+      const id = crypto.randomUUID();
+      ids.push(id);
+      await db.query(`insert into public.bookings (id, name, email, phone, guests, booking_date, booking_time)
+        values ($1, 'Lock Example', $2, $3, 4, $4, $5)`, [id, `lock${n}@example.com`, `082 410 000${n}`, day, time]);
+    }
+    const [first, overlap, touching, other] = ids;
+    await db.query(`select set_config('request.jwt.claim.sub', $1, true)`, [STAFF_ID]);
+    await db.exec('set local role authenticated');
+    const update = (sql, params) => db.query(sql, params);
+
+    await update(`update public.bookings set status = 'confirmed', tables = '{T5,T6}' where id = $1`, [first]);
+    await db.exec('savepoint probe');
+    await assert.rejects(update(`update public.bookings set status = 'confirmed', tables = '{T6}' where id = $1`, [overlap]), /table already booked: T6/, '19:30 is inside 18:00 + 2h');
+    await db.exec('rollback to savepoint probe');
+    await assert.rejects(update(`update public.bookings set tables = '{T99}' where id = $1`, [other]), /unknown table/);
+    await db.exec('rollback to savepoint probe');
+    await assert.rejects(update(`update public.bookings set tables = '{T7,T7}' where id = $1`, [other]), /unknown table/, 'duplicates');
+    await db.exec('rollback to savepoint probe');
+    // A pending booking may name a held table: only confirming locks.
+    await update(`update public.bookings set tables = '{T6}' where id = $1`, [overlap]);
+    await db.exec('savepoint probe');
+    await assert.rejects(update(`update public.bookings set status = 'confirmed' where id = $1`, [overlap]), /table already booked: T6/, 'confirming with tables already set');
+    await db.exec('rollback to savepoint probe');
+    // 20:00 starts exactly when the 18:00 hold ends, so T6 is free again.
+    await update(`update public.bookings set status = 'confirmed', tables = '{T6}' where id = $1`, [touching]);
+    // Re-seating a confirmed booking onto a held table is refused too.
+    await update(`update public.bookings set status = 'confirmed', tables = '{T7}' where id = $1`, [other]);
+    await db.exec('savepoint probe');
+    await assert.rejects(update(`update public.bookings set tables = '{T5}' where id = $1`, [other]), /table already booked: T5/);
+    await db.exec('rollback to savepoint probe');
+
+    // A real anonymous caller has no user id.
+    await db.query(`select set_config('request.jwt.claim.sub', '', true)`);
+    await db.exec('set local role anon');
+    const locked = async (time, exclude = null) => (await one(`select public.locked_tables($1, $2, $3) as t`, [day, time, exclude])).t;
+    assert.deepEqual(await locked('19:00'), ['T5', 'T6', 'T7'], 'ids only, every booking in reach');
+    assert.deepEqual(await locked('16:00'), [], '16:00 + 2h only touches 18:00');
+    assert.deepEqual(await locked('21:30'), ['T6'], 'the 20:00 booking holds T6 until 22:00');
+    assert.deepEqual(await locked('19:00', first), ['T5', 'T6', 'T7'], 'the public cannot exclude a booking: a reference would reveal its tables');
+    await db.exec('savepoint probe');
+    await assert.rejects(db.query(`select tables from public.bookings`), /permission denied/, 'the public still cannot read bookings');
+    await db.exec('rollback to savepoint probe');
+    await db.query(`select set_config('request.jwt.claim.sub', $1, true)`, [STAFF_ID]);
+    await db.exec('set local role authenticated');
+    assert.deepEqual(await locked('19:00', first), ['T6', 'T7'], 'staff can leave out the booking they are editing');
+  } finally {
+    await db.exec('rollback');
+  }
+  // Cancelling frees the table.
+  await db.exec('begin');
+  try {
+    const [a, b] = [crypto.randomUUID(), crypto.randomUUID()];
+    await db.query(`insert into public.bookings (id, name, email, phone, guests, booking_date, booking_time, status)
+      values ($1, 'Cancel Example', 'cancel1@example.com', '082 420 0001', 2, $3, '12:00', 'pending'),
+             ($2, 'Cancel Example', 'cancel2@example.com', '082 420 0002', 2, $3, '12:30', 'pending')`, [a, b, day]);
+    await db.query(`update public.bookings set status = 'confirmed', tables = '{T11}' where id = $1`, [a]);
+    await db.query(`update public.bookings set status = 'cancelled' where id = $1`, [a]);
+    await db.query(`update public.bookings set status = 'confirmed', tables = '{T11}' where id = $1`, [b]);
+  } finally {
+    await db.exec('rollback');
+  }
 });
 
 // ---------------------------------------------------------------------------

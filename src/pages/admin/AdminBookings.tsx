@@ -4,7 +4,8 @@ import { matchesSearch, nextStatuses } from './operations';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { History, Mail, MessageSquareText, Phone } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { data as db, type ListView } from '../../core/data';
+import { data as db, TableTakenError, type ListView } from '../../core/data';
+import { config } from '../../config';
 import { useIsDesktop } from '../../lib/useDesktop';
 import {
   formatBookingDate,
@@ -32,10 +33,104 @@ const VIEWS = [
 const PROGRESS = ['pending', 'confirmed'] as const;
 const PROGRESS_LABELS = { pending: 'Requested', confirmed: 'Confirmed' };
 
-// Honest about what confirming is: the product has no floor plan and no
-// availability check, so staff decide whether there is room.
+const plan = config.booking.floorPlan;
+
+// Honest about what confirming is. With a floor plan, the ticked tables are
+// held; without one (or with none ticked) staff decide whether there is room.
 const HINTS: Record<string, string> = {
-  pending: 'Check you have room first. Confirming does not hold a specific table. The guest can see the confirmation on the tracking page.',
+  pending: plan
+    ? `Tick the tables first. Confirming holds them for ${plan.holdMinutes / 60} hours; with none ticked, nothing is held. The guest can see the confirmation on the tracking page.`
+    : 'Check you have room first. Confirming does not hold a specific table. The guest can see the confirmation on the tracking page.',
+};
+
+const tableNumbers = (ids: string[]) => ids.map((id) => plan?.tables.find((table) => table.id === id)?.number ?? id).join(', ');
+const sameTables = (a: string[], b: string[]) => [...a].sort().join() === [...b].sort().join();
+/** What the ticket starts with: the assigned tables, or the guest's pick while still a request. */
+const defaultTables = (booking: Booking) =>
+  booking.status === 'pending' && !booking.tables.length && booking.requested_table ? [booking.requested_table] : booking.tables;
+
+const TablesPanel: React.FC<{
+  booking: Booking;
+  draft: string[];
+  onDraft: (tables: string[]) => void;
+  onSave: () => void;
+  busy: boolean;
+  /** Changes whenever the list reloads, so availability is looked up again with it. */
+  refreshedAt: Date | null;
+}> = ({ booking, draft, onDraft, onSave, busy, refreshedAt }) => {
+  // null while looking, 'unknown' when the lookup failed: never shown as "all free".
+  const [held, setHeld] = useState<string[] | 'unknown' | null>(null);
+  useEffect(() => {
+    let live = true;
+    db.lockedTables(booking.booking_date, booking.booking_time.slice(0, 5), booking.id).then(
+      (tables) => { if (live) setHeld(tables); },
+      () => { if (live) setHeld('unknown'); },
+    );
+    return () => { live = false; };
+  }, [booking.id, booking.booking_date, booking.booking_time, booking.status, refreshedAt]);
+  const heldList = Array.isArray(held) ? held : [];
+  if (!plan) return null;
+
+  const areas = [...new Set(plan.tables.map((table) => table.area))];
+  const seats = plan.tables.filter((table) => draft.includes(table.id)).reduce((sum, table) => sum + table.seats, 0);
+  const toggle = (id: string) => onDraft(draft.includes(id) ? draft.filter((item) => item !== id) : [...draft, id]);
+  const changed = booking.status === 'confirmed' && !sameTables(draft, booking.tables);
+
+  return (
+    <section className="mx-5 mt-5 sm:mx-6" aria-label="Tables">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <h3 className="font-display text-base font-bold text-primary">Tables <span className="font-body text-xs font-semibold text-ink/70">(table · seats)</span></h3>
+        <p className="text-sm text-ink/65">
+          {booking.requested_table ? `Guest asked for table ${tableNumbers([booking.requested_table])}. ` : 'No table asked for. '}
+          <span className={seats && seats < booking.guests ? 'font-bold text-ink' : ''}>{seats} seats ticked for {guestsLabel(booking.guests)}.</span>
+        </p>
+      </div>
+      <div className="mt-2 space-y-2">
+        {areas.map((area) => (
+          <div key={area} className="flex items-start gap-1.5">
+            <span className="flex min-h-11 w-16 shrink-0 items-center text-xs font-bold text-ink/70">{area}</span>
+            <div className="flex flex-wrap gap-1.5">
+            {plan.tables.filter((table) => table.area === area).map((table) => {
+              const on = draft.includes(table.id);
+              const held = heldList.includes(table.id);
+              const taken = !on && held;
+              // Ticked but held by another confirmed booking: confirming would be refused.
+              const clash = on && held && booking.status === 'pending';
+              return (
+                <button
+                  key={table.id}
+                  type="button"
+                  aria-pressed={on}
+                  disabled={busy || taken || booking.status === 'cancelled'}
+                  onClick={() => toggle(table.id)}
+                  aria-label={`Table ${table.number}, seats ${table.seats}${taken || clash ? ', already booked then' : ''}`}
+                  className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-full px-3 font-display text-sm font-bold ring-1 transition-colors ${
+                    clash ? 'bg-accent text-primary line-through ring-2 ring-ink' : on ? 'bg-accent text-primary ring-primary' : taken ? 'bg-ink/[0.05] text-ink/40 line-through ring-ink/10' : 'bg-surface text-primary ring-ink/15 hover:ring-primary'
+                  }`}
+                >
+                  {table.number}
+                  <span className="font-body text-xs font-semibold opacity-80">·{table.seats}</span>
+                </button>
+              );
+            })}
+            </div>
+          </div>
+        ))}
+      </div>
+      {held === null && <p className="mt-2 text-xs text-ink/70">Checking which tables are taken…</p>}
+      {held === 'unknown' && <p className="mt-2 text-xs font-semibold text-ink">Could not check which tables are taken. Confirming still refuses a table that is.</p>}
+      {draft.some((id) => heldList.includes(id)) && booking.status === 'pending' && (
+        <p className="mt-2 text-xs font-semibold text-ink">
+          Table {tableNumbers(draft.filter((id) => heldList.includes(id)))} is already confirmed for another booking then. Untick it before confirming.
+        </p>
+      )}
+      {changed && (
+        <button type="button" disabled={busy} onClick={onSave} className="mt-3 min-h-11 rounded-full bg-primary px-5 font-display text-sm font-bold text-surface disabled:opacity-50">
+          {busy ? 'Saving…' : 'Save tables'}
+        </button>
+      )}
+    </section>
+  );
 };
 
 /** Today, Tomorrow and Yesterday need the calendar date beside them; a weekday label already carries it. */
@@ -43,7 +138,7 @@ const isRelativeDay = (date: string) => ['Today', 'Tomorrow', 'Yesterday'].inclu
 
 const guestsLabel = (count: number) => `${count} ${count === 1 ? 'guest' : 'guests'}`;
 
-const BookingTicket: React.FC<{ booking: Booking; actions: React.ReactNode; docked: boolean }> = ({ booking, actions, docked }) => {
+const BookingTicket: React.FC<{ booking: Booking; actions: React.ReactNode; tables: React.ReactNode; docked: boolean }> = ({ booking, actions, tables, docked }) => {
   const received = formatDayTime(booking.created_at);
   return (
     <article
@@ -77,7 +172,10 @@ const BookingTicket: React.FC<{ booking: Booking; actions: React.ReactNode; dock
           <Fact label="Party">{guestsLabel(booking.guests)}</Fact>
           <Fact label="Seating">{booking.seating_preference}</Fact>
           {booking.occasion && <Fact label="Occasion">{booking.occasion}</Fact>}
+          {booking.tables.length > 0 && <Fact label="Tables">{tableNumbers(booking.tables)}</Fact>}
         </dl>
+
+        {tables}
 
         {booking.status === 'cancelled' ? (
           <p className="mx-5 mt-5 rounded-xl bg-ink/[0.05] px-4 py-3 text-sm font-semibold text-ink/75 sm:mx-6">
@@ -140,6 +238,11 @@ export const AdminBookings: React.FC = () => {
   const [saving, setSaving] = useState<{ id: string; to: string } | null>(null);
   const [saved, setSaved] = useState<SavedChange | null>(null);
   const [updateErrors, setUpdateErrors] = useState<Record<string, string>>({});
+  const [tableDrafts, setTableDrafts] = useState<Record<string, string[]>>({});
+  const draftFor = (booking: Booking) => tableDrafts[booking.id] ?? defaultTables(booking);
+  const failureMessage = (error: unknown) => error instanceof TableTakenError
+    ? `Table ${tableNumbers(error.tables.split(', '))} is already confirmed for another booking at that time. Untick it and choose another.`
+    : 'Could not verify this change. Refresh before trying again; another staff member may have updated it.';
 
   const load = useCallback(async () => db.listBookings({ view, limit }), [view, limit]);
   const { data: bookings, setData: setBookings, loading, error, updatedAt, refresh: fetchBookings } =
@@ -195,13 +298,35 @@ export const AdminBookings: React.FC = () => {
       return copy;
     });
 
+    // Confirming writes the ticked tables in the same update, so they are held from that moment.
+    const tables = plan && next === 'confirmed' ? draftFor(booking) : undefined;
     try {
-      await db.advanceBookingStatus(booking.id, booking.status, next);
-      setBookings((current) => current.map((item) => (item.id === booking.id ? { ...item, status: next } : item)));
+      await db.advanceBookingStatus(booking.id, booking.status, next, tables);
+      setBookings((current) => current.map((item) => (item.id === booking.id ? { ...item, status: next, ...(tables ? { tables } : {}) } : item)));
+      setTableDrafts(({ [booking.id]: _saved, ...rest }) => rest);
       setSaved({ id: booking.id, status: next, at: new Date() });
       await fetchBookings();
-    } catch {
-      setUpdateErrors((current) => ({ ...current, [booking.id]: 'Could not verify this change. Refresh before trying again; another staff member may have updated it.' }));
+    } catch (error) {
+      setUpdateErrors((current) => ({ ...current, [booking.id]: failureMessage(error) }));
+    } finally {
+      mutation.current = false;
+      setSaving(null);
+    }
+  };
+
+  const saveTables = async (booking: Booking) => {
+    if (mutation.current) return;
+    mutation.current = true;
+    const tables = draftFor(booking);
+    setSaving({ id: booking.id, to: 'tables' });
+    setUpdateErrors((current) => ({ ...current, [booking.id]: '' }));
+    try {
+      await db.assignBookingTables(booking.id, booking.tables, tables);
+      setBookings((current) => current.map((item) => (item.id === booking.id ? { ...item, tables } : item)));
+      setTableDrafts(({ [booking.id]: _saved, ...rest }) => rest);
+      await fetchBookings();
+    } catch (error) {
+      setUpdateErrors((current) => ({ ...current, [booking.id]: failureMessage(error) }));
     } finally {
       mutation.current = false;
       setSaving(null);
@@ -213,6 +338,16 @@ export const AdminBookings: React.FC = () => {
       key={booking.id}
       booking={booking}
       docked={docked}
+      tables={plan && booking.status !== 'cancelled' && (
+        <TablesPanel
+          booking={booking}
+          draft={draftFor(booking)}
+          onDraft={(tables) => setTableDrafts((current) => ({ ...current, [booking.id]: tables }))}
+          onSave={() => void saveTables(booking)}
+          busy={saving !== null}
+          refreshedAt={updatedAt}
+        />
+      )}
       actions={
         <TicketActions
           status={booking.status}

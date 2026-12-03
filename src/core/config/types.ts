@@ -176,6 +176,33 @@ export interface BookingConfig {
   maxGuests: number;
   /** How far ahead a table can be requested. */
   maxDaysAhead: number;
+  /** Top-view table picker. Unset hides it. Ids and seats become the `booking.floor` setting (npm run tenant:sql). */
+  floorPlan?: FloorPlan;
+}
+
+/** Plan coordinates are in one shared unit (the source drawing's pixels); `viewBox` crops them. */
+export interface FloorPlan {
+  viewBox: [x: number, y: number, width: number, height: number];
+  /** How long a confirmed booking holds its tables, from the booking time. */
+  holdMinutes: number;
+  /** The building's outer wall, as polygon points. */
+  outline: [number, number][];
+  /** Drawn for orientation. `seating` rooms hold the tables; the rest are never interactive. */
+  rooms: { name: string; kind: 'seating' | 'service'; points: [number, number][]; labelAt: [number, number] }[];
+  /** Walk-in seats (bar stools), drawn but never bookable. */
+  stools?: [number, number][];
+  tables: FloorTable[];
+}
+
+export interface FloorTable {
+  /** Stored on the booking, e.g. "T5". Unique. Renaming one retires the old id. */
+  id: string;
+  /** Shown on the plan, e.g. "5". */
+  number: string;
+  area: string;
+  seats: number;
+  at: [number, number];
+  shape: { round: number } | { width: number; height: number; couch?: 'top' | 'bottom' | 'left' | 'right' };
 }
 
 export interface MotionConfig {

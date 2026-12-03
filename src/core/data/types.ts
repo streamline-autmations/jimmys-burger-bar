@@ -57,6 +57,8 @@ export interface NewBooking {
   notes: string | null;
   /** One of config.booking.occasionOptions, or null. */
   occasion: string | null;
+  /** A floor plan table id the guest asked for, or null. Only a request: staff assign the real tables. */
+  requestedTable: string | null;
   marketingConsent: boolean;
 }
 
@@ -170,7 +172,19 @@ export interface DataAdapter {
    * given, is written in the same update.
    */
   advanceOrderStatus(id: string, from: string, to: OrderStatus, eta?: string | null): Promise<void>;
-  advanceBookingStatus(id: string, from: string, to: BookingStatus): Promise<void>;
+  /**
+   * `tables`, when given, is written in the same update. Rejects with
+   * TableTakenError when a confirmed booking already holds one of them then.
+   */
+  advanceBookingStatus(id: string, from: string, to: BookingStatus, tables?: string[]): Promise<void>;
+  /**
+   * Staff re-seat a booking. Compare-and-set on the tables the ticket was showing
+   * (`from`, exactly as stored): ConflictError if another staff member re-seated
+   * it first. Same TableTakenError as above.
+   */
+  assignBookingTables(id: string, from: string[], tables: string[]): Promise<void>;
+  /** Floor plan table ids a confirmed booking holds at that date and time. Ids only, never who. */
+  lockedTables(date: string, time: string, excludeBookingId?: string): Promise<string[]>;
 
   /**
    * Optional push notification that records changed. Staff lists refresh
